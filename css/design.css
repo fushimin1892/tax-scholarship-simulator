@@ -934,3 +934,35 @@ input:focus, select:focus { box-shadow: 0 0 0 3px var(--brand-soft), 0 0 16px co
   .step, .wizhead, .pill.primary, .site-header h1 .h1-accent { animation: none !important; }
   .card::after { display: none; }
 }
+
+/* ---------- 2026-11-30 の修正：表紙のステッパー・狭い画面のステッパー・見出しの余白・入力エラー・リセットの確認 ---------- */
+/* 表紙（入力をはじめる前）では、ステッパーを出さない（下に大きな空白ができるため） */
+body[data-page="0"] .stepnav { display: none; }
+/* 狭い画面では、いまのページとその前後だけ名前を出し、ほかは番号だけにする。
+   項目の途中で文字が切れないよう、横に送るときも項目の頭でそろえる */
+.stepnav .wrap { scroll-snap-type: x proximity; }
+.stepnav a, .stepnav .todo { scroll-snap-align: start; }
+@media (max-width: 900px) {
+  .stepnav .far .lbl { display: none; }
+  .stepnav .wrap > .far { padding-left: 8px; padding-right: 8px; }
+}
+/* 進み具合のバーと見出しの間をあける */
+.wizhead { margin-top: 30px; }
+.wiztitle { margin-top: 16px; }
+.wizdesc, .wizperson { margin-top: 6px; }
+/* 入力のエラー */
+input.is-invalid { border-color: var(--bad); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 30%, transparent); }
+.wiz-error { flex-basis: 100%; margin: 0 0 6px; color: var(--bad); font-weight: 700; font-size: .9rem; }
+.money-cap { color: var(--warn); }
+/* 選べない項目（私立理工農系を国公立で選んだときなど） */
+.checkline.is-disabled { opacity: .55; }
+/* リセットの確認（ページの中で聞く） */
+.reset-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: .9rem; }
+button.ghost.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+button.ghost.danger:hover { background: var(--bad-soft); }
+@media (max-width: 600px) {
+  .stepnav .wrap { gap: 0; }
+  .stepnav .near .lbl { display: none; }
+  .stepnav .wrap > .far, .stepnav .wrap > .near { padding-left: 4px; padding-right: 4px; }
+  .stepnav .wrap > a.on { padding-left: 8px; padding-right: 8px; }
+}

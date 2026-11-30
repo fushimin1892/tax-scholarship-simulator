@@ -745,10 +745,13 @@ const check = (label, cond, detail) => {
     check('ナビにページが順に並んでいる（奨学金を調べるとき11ページ）',
       nav === '立場 / お住まい / 家族構成 / 所得 / 所得控除 / 分離課税 / 繰越控除 / 税額控除 / 国保 / 奨学金 / 結果', nav);
 
-    // 1：立場を選ぶと自動で次のページへ
+    // 1：立場を選んでも自動では進まない（2026-11-30 から）。［次へ］で「お住まい」へ進む。1ページ目に［戻る］は出さない
     await go(1);
+    check('1ページ目には［戻る］を出さない', (await ev(`return document.getElementById('wizBack').offsetParent===null;`)) === true);
     await ev(`document.querySelector('#modeChoices .choice').click(); return 1;`); await sleep(500);
-    check('立場を選ぶと、自動で「お住まい」のページへ進む', (await ev(`return TaxWizard.page();`)) === 2);
+    check('立場を選んでも、自動では次のページへ進まない', (await ev(`return TaxWizard.page();`)) === 1);
+    await ev(`document.getElementById('wizNext').click(); return 1;`); await sleep(300);
+    check('［次へ］で「お住まい」のページへ進む', (await ev(`return TaxWizard.page();`)) === 2);
     check('見えているのは今のページだけ（1ページ目の選択肢は隠れる）',
       (await ev(`return document.getElementById('step1').offsetParent===null && document.getElementById('step2').offsetParent!==null;`)) === true);
 

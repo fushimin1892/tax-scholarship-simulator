@@ -69,7 +69,7 @@
 <!-- 配色は最初の描画より前に決める（ダーク設定の人に白い画面が一瞬出るのを防ぐ） -->
 <script src="js/theme.js"></script>
 </head>
-<body>
+<body data-page="0">
 
 <header class="site-header">
   <div class="wrap">
@@ -131,9 +131,9 @@
     <label class="choice">
       <input type="radio" name="mode" value="student" checked>
       <span class="ct">学生本人が使う</span>
-      <span class="cd">親と同居している学生・専門学校生など。<b>お父さん・お母さんの収入</b>を入力して、
-        自分の<b>奨学金の支援区分</b>を調べたい方。<br>
-        <b>ひとり親の方はこちら</b>（お父さん／お母さんを選べます）。</span>
+      <span class="cd"><b>親の収入から、子ども（学生）の奨学金の支援区分</b>を調べたい場合。
+        <b>お父さん・お母さんの収入</b>を入力します。学生本人が使っても、親が使ってもかまいません。<br>
+        ひとり親の世帯で子どもの奨学金を調べるときも、こちらです（お父さん／お母さんを選べます）。</span>
     </label>
     <label class="choice">
       <input type="radio" name="mode" value="couple">
@@ -144,8 +144,9 @@
     <label class="choice">
       <input type="radio" name="mode" value="single">
       <span class="ct">ひとりで使う</span>
-      <span class="cd"><b>あなた1人分</b>の収入だけを入力します。独身・アルバイト・ひとり親の方など、
-        配偶者の収入を入れる必要がない場合はこちら。</span>
+      <span class="cd"><b>自分自身の税金・国保</b>を調べたい場合。<b>あなた1人分</b>の収入だけを入力します
+        （独身・アルバイトなど、配偶者の収入を入れない方）。<br>
+        ひとり親で<b>子どもの奨学金</b>も調べたいときは、「学生本人が使う」を選んでください。</span>
     </label>
   </div>
 
@@ -315,18 +316,18 @@
 </section>
 <section class="card wizq no-print" data-q="kokuho">
   <h2>国民健康保険の細かい設定をしますか</h2>
-  <p class="hint">ふつうは「ない」で大丈夫です。被保険者の人数などは「家族構成」の加入チェックから自動で数えます。世帯主の変更・特定同一世帯所属者・土地建物の売却の特別控除・人数の手動入力などをするときは「ある」を選んでください。</p>
+  <p class="hint">ふつうは「しない」で大丈夫です。被保険者の人数などは「家族構成」の加入チェックから自動で数えます。世帯主の変更・特定同一世帯所属者・土地建物の売却の特別控除・人数の手動入力などをするときは「する」を選んでください。</p>
   <div class="yesno" role="radiogroup" aria-label="国民健康保険の細かい設定をしますか">
-    <label class="yn"><input type="radio" name="wq_kokuho" value="yes"><span>ある</span></label>
-    <label class="yn"><input type="radio" name="wq_kokuho" value="no"><span>ない</span></label>
+    <label class="yn"><input type="radio" name="wq_kokuho" value="yes"><span>する</span></label>
+    <label class="yn"><input type="radio" name="wq_kokuho" value="no"><span>しない</span></label>
   </div>
 </section>
 <section class="card wizq no-print" data-q="jasso">
   <h2>奨学金の条件を入力しますか</h2>
-  <p class="hint">「ない」なら、大学・国公立・自宅から通学、多子世帯・私立理工農系の特例なしとして判定します。学校の種類や通学のしかた、多子世帯などを指定するときは「ある」を選んでください。</p>
+  <p class="hint">「しない」なら、大学・国公立・自宅から通学、多子世帯・私立理工農系の特例なしとして判定します。学校の種類や通学のしかた、多子世帯などを指定するときは「する」を選んでください。</p>
   <div class="yesno" role="radiogroup" aria-label="奨学金の条件を入力しますか">
-    <label class="yn"><input type="radio" name="wq_jasso" value="yes"><span>ある</span></label>
-    <label class="yn"><input type="radio" name="wq_jasso" value="no"><span>ない</span></label>
+    <label class="yn"><input type="radio" name="wq_jasso" value="yes"><span>する</span></label>
+    <label class="yn"><input type="radio" name="wq_jasso" value="no"><span>しない</span></label>
   </div>
 </section>
 
@@ -471,21 +472,43 @@
       <select id="j_home"><option value="0">自宅から通学</option><option value="1">自宅外から通学</option></select></label>
     <label class="field checkline"><input type="checkbox" id="j_tashi"><span>多子世帯（生計維持者が扶養する子が3人以上）</span>
       <small class="hint" id="j_tashiNote"></small></label>
-    <label class="field checkline"><input type="checkbox" id="j_riko"><span>私立の理工農系学部に在学（第Ⅳ区分の対象）</span></label>
-    <label class="field">
-      <span>生計維持者Bの支給額算定基準額を直接入力する場合（円）</span>
-      <input type="text" class="money" inputmode="numeric" autocomplete="off" id="j_manualB"
-             placeholder="空欄なら生計維持者Bの入力から自動計算">
-      <small class="hint">課税証明書の数値から自分で計算済みの場合はここに入力してください。</small>
-    </label>
+    <label class="field checkline"><input type="checkbox" id="j_riko"><span>私立の理工農系学部に在学（第Ⅳ区分の対象）</span>
+      <small class="hint" id="j_rikoNote"></small></label>
+    <details class="fold notefold"><summary>支給額算定基準額を直接入力する（課税証明書から計算済みの場合）</summary>
+      <p class="hint">課税証明書の数値から自分で計算済みの人だけ入力してください。空欄の人は、その人の入力から自動で計算します。
+        入力した額は100円未満を切り捨てて、そのまま合計に使います。</p>
+      <label class="field">
+        <span>生計維持者Aの支給額算定基準額（円）</span>
+        <input type="text" class="money" inputmode="numeric" autocomplete="off" id="j_manualA" data-optional="1"
+               placeholder="空欄なら生計維持者Aの入力から自動計算">
+      </label>
+      <label class="field">
+        <span>生計維持者Bの支給額算定基準額（円）</span>
+        <input type="text" class="money" inputmode="numeric" autocomplete="off" id="j_manualB" data-optional="1"
+               placeholder="空欄なら生計維持者Bの入力から自動計算">
+        <small class="hint">生計維持者Bがいない（ひとりで使う・Bを削除した）ときは使いません。</small>
+      </label>
+      <label class="field">
+        <span>学生本人の支給額算定基準額（円）</span>
+        <input type="text" class="money" inputmode="numeric" autocomplete="off" id="j_manualS" data-optional="1"
+               placeholder="空欄なら学生本人の入力から自動計算">
+        <small class="hint">上の「奨学金を申し込む学生本人」を選んだときに使います。</small>
+      </label>
+    </details>
   </div>
 </section>
 
 <!-- ===================== 判定 ===================== -->
 <div class="actions no-print" id="runBar">
+  <p id="wizError" class="wiz-error wiz-off" role="alert"></p>
   <button type="button" id="wizBack" class="ghost">← 戻る</button>
   <button type="button" id="wizNext" class="primary big">次へ →</button>
   <button id="resetBtn" class="ghost">入力をリセット</button>
+  <span id="resetConfirm" class="reset-confirm wiz-off" role="group" aria-label="リセットの確認">
+    <span>入力をすべて消して最初からにします。</span>
+    <button type="button" id="resetYes" class="ghost danger">リセットする</button>
+    <button type="button" id="resetNo" class="ghost">やめる</button>
+  </span>
 </div>
 
 <!-- ===================== 結果 ===================== -->

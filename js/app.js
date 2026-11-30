@@ -310,8 +310,8 @@
       fld(p + '_forestRevenue', '山林所得の収入金額（円）', '') +
       fld(p + '_forestExpense', '山林所得の必要経費（円）', '特別控除50万円は自動で差し引きます') +
     '</div><div class="grid rows">' +
-      cb(p + '_retirementOfficer', '役員等で勤続5年以下（特定役員退職手当等）') +
-      cb(p + '_retirementShort', '一般社員で勤続5年以下（短期退職手当等）') +
+      cb(p + '_retirementOfficer', '役員等で勤続5年以下（特定役員退職手当等）※次の項目とどちらか一方') +
+      cb(p + '_retirementShort', '一般社員で勤続5年以下（短期退職手当等）※前の項目とどちらか一方') +
       cb(p + '_retirementDisability', '障害者となったことによる退職（控除額に100万円加算）') +
     '</div>' +
     '<p class="hint" data-item="retire">退職所得の住民税は退職時に分離課税で徴収済みのため、<b>翌年度の住民税・非課税判定・奨学金判定には影響しません</b>。</p></fieldset>',
@@ -434,12 +434,14 @@
     B: { wanted: true, enabled: true, age: 48, disability: 'none', kokuho: false, rel: 'mother' }
   };
 
+  /* 計算に使う年齢は 0〜120 の整数にそろえる（入力のエラー表示は ageErrors。負の数などで計算が崩れないように） */
+  function clampAge(n) { return Math.min(120, Math.max(0, Math.floor(Number(n) || 0))); }
   function readRoster() {
     roster.forEach(function (m) {
       var id = 'm' + m.id;
       if (!$(id + '_age')) return;
       m.rel = val(id + '_rel');
-      m.age = num(id + '_age');
+      m.age = clampAge(num(id + '_age'));
       if (!m.detail) {                       // 詳細入力中は簡易欄が存在しないので触らない
         m.salary = num(id + '_salary');
         m.pension = num(id + '_pension');
@@ -451,7 +453,7 @@
       m.kokuho = chk(id + '_kokuho');
     });
     ['A', 'B'].forEach(function (w) {
-      if ($(w + '_age')) meta[w].age = num(w + '_age');
+      if ($(w + '_age')) meta[w].age = clampAge(num(w + '_age'));
       if ($(w + '_selfDisability')) meta[w].disability = val(w + '_selfDisability');
       if ($(w + '_kokuho')) meta[w].kokuho = chk(w + '_kokuho');
       if ($(w + '_rel')) meta[w].rel = val(w + '_rel');
@@ -914,6 +916,14 @@
         ? '「家族構成」のページに扶養する子が <b>' + kids + '人</b> 登録されています。多子世帯に該当する可能性があります。'
         : '「家族構成」のページに扶養する子は ' + kids + '人 登録されています（3人以上で該当）。';
     }
+    // 私立理工農系の特例は私立だけ。国公立のときは選べないようにして、チェックも外す
+    if ($('j_riko')) {
+      var priv = val('j_founder') === '私立';
+      if (!priv) $('j_riko').checked = false;
+      $('j_riko').disabled = !priv;
+      $('j_riko').closest('label').classList.toggle('is-disabled', !priv);
+      if ($('j_rikoNote')) $('j_rikoNote').textContent = priv ? '' : '設置者が「私立」のときだけ選べます。';
+    }
 
     refreshLocks();
     applyItems();
@@ -937,10 +947,25 @@
   /* ============================================================
    * 5. 地域の設定
    * ==========================================================*/
+  var MONEY_DIGITS = 10;
+  function moneyCapNote(el, on) {
+    var note = el.parentNode && el.parentNode.querySelector('.money-cap');
+    if (on && !note) {
+      note = document.createElement('small');
+      note.className = 'hint money-cap';
+      note.setAttribute('role', 'status');
+      note.textContent = '金額は10桁（99億9,999万円台）までです。';
+      el.insertAdjacentElement('afterend', note);
+    } else if (!on && note && el.value.replace(/\D/g, '').length < MONEY_DIGITS) note.remove();
+  }
   function commafy(el) {
     var caret = el.selectionStart === null ? el.value.length : el.selectionStart;
     var digitsBefore = el.value.slice(0, caret).replace(/\D/g, '').length;
     var raw = el.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    /* 金額は10桁（99億9,999万9,999円）まで。極端な桁の数字で計算や表示が崩れないようにする */
+    var capped = raw.length > MONEY_DIGITS;
+    if (capped) { raw = raw.slice(0, MONEY_DIGITS); digitsBefore = Math.min(digitsBefore, MONEY_DIGITS); }
+    moneyCapNote(el, capped);
     var out = raw === '' ? '' : Number(raw).toLocaleString('ja-JP');
     if (out !== el.value) {
       el.value = out;
@@ -1280,8 +1305,17 @@
     return h;
   }
 
+  /* 国保の被保険者（＋特定同一世帯所属者）が0人なら、世帯は国保に入っていないので軽減判定はしない。
+   * 「国保」のページの注意（軽減判定は行われません）と結果をそろえる。 */
+  function kokuhoNone(k) { return !k || !(k.members > 0); }
   function renderKokuho(k) {
     var K = D.KOKUHO, lv = k.level;
+    if (kokuhoNone(k)) {
+      return '<div class="card"><h2>国民健康保険料（税）の軽減判定</h2>' +
+        '<div class="verdict v-info"><h3>判定対象外（国保加入者なし）</h3>' +
+        '<p>世帯に国民健康保険の被保険者・特定同一世帯所属者がいないため、軽減判定は行いません。' +
+        '国保に加入している人がいる場合は、「家族構成」のページでその人の「国民健康保険に加入」にチェックを入れてください。</p></div></div>';
+    }
     var cls = lv === 7 ? 'v-good' : lv === 5 ? 'v-info' : lv === 2 ? 'v-warn' : 'v-bad';
     var ry = Number(val('year')) + 1;
     /* 収録している国保の基準の年度（K.year の「（2026年度）」から読む。年度を直書きしない） */
@@ -1330,6 +1364,19 @@
     return h;
   }
 
+  /* 区分の一覧（上の帯）。第Ⅳ区分は多子世帯・私立理工農系の学生だけが対象なので、
+   * それ以外の学生は第Ⅲ区分の上限（51,300円）以上で対象外になる。一覧と強調する行もそれに合わせる。 */
+  function kubunBar(list, kub, opts) {
+    var four = opts.tashi || opts.rikonou;
+    var rows = list.filter(function (k) { return four || k.id !== 4; });
+    var outFrom = rows[rows.length - 1].hi;
+    var items = rows.map(function (k) {
+      return [k.name, (k.lo ? yen(k.lo) + '以上 ' : '') + yen(k.hi) + '未満／' + k.ratio];
+    }).concat([['対象外', yen(outFrom) + '以上']]);
+    var active = kub.id ? rows.map(function (k) { return k.id; }).indexOf(kub.id) : rows.length;
+    return stepBar(items, active);
+  }
+
   function renderJasso(jA, jB, jS, studentMember, student, seirei, opts, kub, sum) {
     var J = D.JASSO;
     // 多子世帯で授業料等減免だけ対象になる場合は「対象外」の赤ではなく注意色にする
@@ -1338,9 +1385,7 @@
       '<div class="verdict ' + cls + '"><h3>判定結果</h3>' +
       '<span class="big">' + kub.name + (kub.ratio !== '—' ? '（支給割合：' + kub.ratio + '）' : '') + '</span>' +
       '<p>支給額算定基準額の合計：<b>' + yen(sum) + '</b></p>' + (kub.note ? '<p>' + kub.note + '</p>' : '') + '</div>' +
-      stepBar(J.kubun.map(function (k) {
-        return [k.name, (k.lo ? yen(k.lo) + '以上 ' : '') + yen(k.hi) + '未満／' + k.ratio];
-      }).concat([['対象外', yen(154500) + '以上']]), kub.id ? kub.id - 1 : 4);
+      kubunBar(J.kubun, kub, opts);
 
     if (opts.tashi) h += '<div class="verdict v-good"><h3>多子世帯として、授業料等減免は所得制限なしで受けられます</h3>' +
       '<p>生計維持者が扶養する子が3人以上の世帯は、令和7年度から<b>所得基準の制限なく</b>授業料・入学金が上限額まで減免されます（給付奨学金の額は支援区分に応じます）。</p></div>';
@@ -1361,7 +1406,7 @@
             : '<span class="badge n">超えていない</span>　より手厚い上位の区分に該当') + '</td></tr>';
     });
     h += '</tbody></table></div>';
-    if (!opts.tashi && !opts.rikonou) h += '<p class="hint">※第Ⅳ区分は<b>多子世帯</b>または<b>私立の理工農系学部</b>の学生のみが対象です。「奨学金」のページで「ある」を選び、チェックを入れると判定に反映されます。</p>';
+    if (!opts.tashi && !opts.rikonou) h += '<p class="hint">※第Ⅳ区分は<b>多子世帯</b>または<b>私立の理工農系学部</b>の学生のみが対象です。「奨学金」のページで「する」を選び、チェックを入れると判定に反映されます。</p>';
 
     h += '<h3>支給額算定基準額の計算</h3><div class="formula">支給額算定基準額 ＝ <b>課税標準額 × 6％</b> −' +
       '（市町村民税の<b>調整控除額</b> ＋ <b>調整額</b>）' + (seirei ? ' <b>× 4分の3</b>' : '') +
@@ -1394,7 +1439,7 @@
       rows.push(['− 差し引く額' + (seirei ? '<br><span class="muted">（政令指定都市のため×4分の3）</span>' : ''),
         v(function (x) { return (x.cityAdj + x.cityChosei) * fx; })]);
       return '<div class="jperson">' +
-        '<h4>' + esc(c.label) + '</h4>' +
+        '<h4>' + esc(c.label) + (c.j && c.j.manual ? '<span class="muted">（直接入力した額）</span>' : '') + '</h4>' +
         '<table class="detail"><tbody>' +
         rows.map(function (r) { return '<tr><th>' + r[0] + '</th><td class="num">' + r[1] + '</td></tr>'; }).join('') +
         '<tr class="sum"><th>支給額算定基準額<br><span class="muted">（100円未満切捨て）</span></th>' +
@@ -1486,7 +1531,7 @@
     return { list: list, allExempt: taxed.length === 0, taxed: taxed };
   }
 
-  function summary(people, rA, kub, inputA, showJasso, jassoSum, studentMember, student) {
+  function summary(people, rA, kub, inputA, showJasso, jassoSum, studentMember, student, studentJ) {
     var p = params(), hh = householdResidentStatus(people, p, inputA.region);
     var k = rA.kokuho;
 
@@ -1525,7 +1570,8 @@
         hh.allExempt ? '世帯員全員が均等割・所得割とも非課税'
           : hh.taxed.map(function (x) { return esc(x.title); }).slice(0, 3).join('・') + ' に課税あり',
         hh.allExempt ? 'exempt' : '') +
-      kpi('国保の軽減', k.level ? k.level + '割軽減' : '軽減なし', '均等割額・平等割額が対象（世帯単位）', k.level ? 'exempt' : '') +
+      (kokuhoNone(k) ? kpi('国保の軽減', '判定対象外', '国保加入者なし', '')
+        : kpi('国保の軽減', k.level ? k.level + '割軽減' : '軽減なし', '均等割額・平等割額が対象（世帯単位）', k.level ? 'exempt' : '')) +
       (showJasso ? kpi('JASSO 支援区分',
         kub.id ? kub.name : kub.genmenOnly ? '授業料等減免のみ' : '対象外',
         (kub.id ? '' : kub.genmenOnly ? '給付奨学金は0円／' : '収入基準超過／') +
@@ -1548,8 +1594,9 @@
         'その場合でも世帯に課税者がいれば住民税非課税世帯にはなりません。');
       if (student && student.res.resident.shotokuExempt) {
         msgs.push('学生本人（' + esc(student.title) + '）は<b>住民税の所得割が非課税</b>のため、本人の支給額算定基準額は<b>0円</b>です。');
-      } else if (!student && studentMember) {
-        msgs.push('学生本人（' + esc(studentMember.title) + '）の税額を計算していないため、本人の基準額を<b>0円</b>として合計しています。' +
+      } else if (!student && studentMember && !(studentJ && studentJ.manual)) {
+        // 世帯員（roster）には title が無い。呼び名は memberTitle で作る（以前は undefined と出ていた）
+        msgs.push('学生本人（' + esc(memberTitle(studentMember)) + '）の税額を計算していないため、本人の基準額を<b>0円</b>として合計しています。' +
           '「家族構成」のページでその人の「この人の税金も詳しく計算する」をONにすると、本人分も計算されます。');
       }
     }
@@ -1639,11 +1686,17 @@
       rB = C.calcAll(inB);
       jB = rB.jasso;
     }
-    var manualB = String(val('j_manualB')).replace(/,/g, '').trim();
-    if (showJasso && manualB !== '' && !isNaN(Number(manualB))) {
-      var mv = Math.max(0, Math.floor(Number(manualB) / 100) * 100);
-      jB = { kijun: mv, taxable: 0, taxableSougou: 0, taxableSep: 0, cityAdj: 0, cityChosei: 0, exempt: false, taiyo: mv };
-    }
+    /* 支給額算定基準額の直接入力（課税証明書から自分で計算した値）。空欄ならその人の入力から自動計算する。
+     * 生計維持者A・B・学生本人のどれにも使える（以前はBだけだった）。 */
+    var manualJ = function (id) {
+      var s = String(val(id)).replace(/,/g, '').trim();
+      if (!showJasso || s === '' || isNaN(Number(s))) return null;
+      var mv = Math.max(0, Math.floor(Number(s) / 100) * 100);
+      return { kijun: mv, taxable: 0, taxableSougou: 0, taxableSep: 0, cityAdj: 0, cityChosei: 0, exempt: false, taiyo: mv, manual: true };
+    };
+    jA = manualJ('j_manualA') || jA;
+    if (useB) jB = manualJ('j_manualB') || jB;
+    var manualS = manualJ('j_manualS');
 
     /* 「詳しく計算する」にした世帯員（学生本人など）も、A・Bと同じように1回だけ計算する。
      * 上部の要約と個別カードで数字が食い違わないよう、ここで作った結果を両方で使う。 */
@@ -1657,10 +1710,11 @@
     var studentKey = val('j_student') || 'none';
     var student = detailPeople.filter(function (x) { return x.key === studentKey; })[0] || null;
     var studentMember = roster.filter(function (m) { return 'm' + m.id === studentKey; })[0] || null;
-    var jS = student ? student.res.jasso : null;
+    var jS = studentMember && manualS ? manualS : student ? student.res.jasso : null;
     var jassoSum = jA.kijun + (jB ? jB.kijun : 0) + (jS ? jS.kijun : 0);
 
-    var opts = { tashi: chk('j_tashi'), rikonou: chk('j_riko') };
+    // 私立理工農系の特例は、設置者が「私立」のときだけ効く（国公立でチェックが残っていても判定に使わない）
+    var opts = { tashi: chk('j_tashi'), rikonou: chk('j_riko') && val('j_founder') === '私立' };
     var kub = C.judgeKubun(jassoSum, opts);
 
     // 上部要約で使う「人物ごとの結果」
@@ -1669,7 +1723,7 @@
     detailPeople.forEach(function (x) {
       people.push({ key: x.key, title: x.title,
         sub: x.key === studentKey ? '奨学金を申し込む学生本人' : '世帯員',
-        res: x.res, jasso: x.res.jasso });
+        res: x.res, jasso: x.key === studentKey ? jS : x.res.jasso });
     });
 
     var detailHtml = '';
@@ -1686,7 +1740,7 @@
     $('results').querySelectorAll('details[data-key]').forEach(function (d) { if (d.open) opened[d.dataset.key] = 1; });
 
     $('results').innerHTML =
-      summary(people, rA, kub, inA, showJasso, jassoSum, studentMember, student) +
+      summary(people, rA, kub, inA, showJasso, jassoSum, studentMember, student, jS) +
       (showJasso ? renderJasso(jA, jB, jS, studentMember, student, inA.region.seirei, opts, kub, jassoSum) : '') +
       renderKokuho(rA.kokuho) +
       detailCards(labelA(), rA, inA) +
@@ -1769,7 +1823,7 @@
   var PERSONS = ['step4', 'step5', 'step6'];
   var PAGES = [
     { label: '立場', title: 'だれの立場で入力しますか', parts: ['step1'],
-      desc: '選ぶと次のページへ進みます。入力欄の呼び名（お父さん・あなた など）が切り替わります。奨学金を調べるかどうかは「家族構成」のページで選べます。' },
+      desc: 'あてはまるものを選んで、下の［次へ］を押してください。入力欄の呼び名（お父さん・あなた など）が切り替わります。奨学金を調べるかどうかは「家族構成」のページで選べます。' },
     { label: 'お住まい', title: 'お住まいと対象の年分', parts: ['step2'],
       desc: '市区町村を選ぶと、級地と住民税の税率が自動で入ります。' },
     { label: '家族構成', title: '同じ世帯にいる人を登録する', parts: ['step3'] },
@@ -1845,7 +1899,7 @@
         return '<label class="ichip"><input type="checkbox" data-who="' + x.key + '"' + (whoOn(g, x) ? ' checked' : '') + '>' +
           '<span>' + esc(x.title) + '</span></label>';
       }).join('') + '</div>' +
-      '<p class="hint">選んだ人の入力欄が下に出ます。家族構成で「詳しく計算する」にしていない家族を選ぶと、その人の税金も詳しく計算します。</p>';
+      '<p class="hint">選んだら、下の［次へ］を押してください。選んだ人の入力欄が1人ずつ出ます。家族構成で「詳しく計算する」にしていない家族を選ぶと、その人の税金も詳しく計算します。</p>';
   }
   /* ---------- 人ごとに1人ずつ進む（2026年11月、利用者の希望） ----------
    * 4所得・5所得控除は、生計維持者A → B → 詳しく計算する家族の順に、1人ずつ見せる。
@@ -1874,13 +1928,19 @@
 
   function buildStepNav() {
     var n = 0;
+    // 狭い画面では、いまのページとその前後だけ名前を出し、ほかは番号だけにする（項目の途中で文字が切れないように）
+    var on = PAGES.map(function (pg, i) { return pageOn(i + 1) ? i + 1 : 0; }).filter(Boolean);
+    var curIdx = on.indexOf(page);
     $('stepNav').innerHTML = PAGES.map(function (pg, i) {
       if (!pageOn(i + 1)) return '';
       n++;
+      var dist = curIdx < 0 ? n - 1 : Math.abs(on.indexOf(i + 1) - curIdx);
+      // far … 2つ以上離れたページ（900px 以下で番号だけ）。near … となりのページ（600px 以下で番号だけ）
+      var lbl = '<span class="lbl">' + pg.label + '</span>', farCls = dist > 1 ? ' far' : dist === 1 ? ' near' : '';
       // まだ通っていないページへは飛べない（入力の前に結果へ行けてしまうため）。通ったページには戻れる
-      if (i + 1 !== page && i !== 0 && !visited[i + 1]) return '<span class="todo" aria-disabled="true"><b>' + n + '</b>' + pg.label + '</span>';
-      return '<a href="#" data-go="' + (i + 1) + '"' + (i + 1 === page ? ' class="on" aria-current="step"' : ' class="done"') +
-        '><b>' + n + '</b>' + pg.label + '</a>';
+      if (i + 1 !== page && i !== 0 && !visited[i + 1]) return '<span class="todo' + farCls + '" aria-disabled="true" title="' + pg.label + '"><b>' + n + '</b>' + lbl + '</span>';
+      return '<a href="#" data-go="' + (i + 1) + '"' + (i + 1 === page ? ' class="on" aria-current="step"' : ' class="done' + farCls + '"') +
+        ' title="' + pg.label + '"><b>' + n + '</b>' + lbl + '</a>';
     }).join('');
     var cur = $('stepNav').querySelector('a.on');
     if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -1936,13 +1996,17 @@
       '<h2 class="wiztitle">' + pg.title + '</h2>' +
       (cur ? '<p class="wizperson"><b>' + esc(cur.title) + '</b><span>' + (sub + 1) + ' / ' + people.length + ' 人目</span></p>'
            : pg.desc ? '<p class="hint wizdesc">' + pg.desc + '</p>' : '');
-    $('wizBack').disabled = false;   // 1 で戻ると表紙へ
+    // 1ページ目には戻る先が無いので［戻る］は出さない（押すと前後が分かりにくくなるため）
+    $('wizBack').disabled = n === 1;
+    $('wizBack').classList.toggle('wiz-off', n === 1);
     $('wizNext').classList.toggle('wiz-off', n === LAST);
     var nextPerson = sub < people.length - 1 ? people[sub + 1] : null;
     $('wizNext').textContent = nextPerson ? '次へ：' + personName(nextPerson) + ' →'
       : nextPage(n, 1) === LAST ? '判定結果を見る →' : '次へ →';
     // リセットは結果のページでだけ出す（毎ページあると押し間違えやすい）
     $('resetBtn').classList.toggle('wiz-off', n !== LAST);
+    $('resetConfirm').classList.add('wiz-off');
+    if ($('wizError') && pg.parts.indexOf('step3') < 0) $('wizError').classList.add('wiz-off');
     buildStepNav();
     if (n === LAST) run({ quiet: true });
     if (!opt.noScroll) {
@@ -1952,16 +2016,37 @@
       window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
     }
   }
+  /* 家族構成の年齢は 0〜120 の整数だけ。おかしい値のままでは先へ進ませない */
+  function ageErrors() {
+    var bad = [];
+    document.querySelectorAll('#step3 input[id$="_age"]').forEach(function (e) {
+      var s = String(e.value).trim(), n = Number(s);
+      var ok = s !== '' && /^\d+$/.test(s) && n >= 0 && n <= 120;
+      e.setAttribute('aria-invalid', ok ? 'false' : 'true');
+      e.classList.toggle('is-invalid', !ok);
+      if (!ok) bad.push(e);
+    });
+    var msg = $('wizError');
+    if (msg) {
+      msg.textContent = bad.length ? '年齢は0〜120の整数で入力してください（' + bad.length + 'か所）。' : '';
+      msg.classList.toggle('wiz-off', !bad.length);
+    }
+    return bad;
+  }
   function wizNext() {
     var pg = PAGES[page - 1];
     if (page === 0) return wizGo(1);
+    if (pg.parts.indexOf('step3') >= 0) {
+      var bad = ageErrors();
+      if (bad.length) { bad[0].focus(); return; }
+    }
     var people = pagePeople(pg, pg.q ? answerOf(pg.q) : null);
     if (pg.g && sub < people.length - 1) return wizGo(page, { sub: sub + 1 });
     wizGo(nextPage(page, 1));
   }
   function wizBack() {
     var pg = PAGES[page - 1];
-    if (page <= 1) return wizGo(0);
+    if (page <= 1) return;
     var minSub = pg.q && pg.g ? -1 : 0;
     if (pg.g && sub > minSub) return wizGo(page, { sub: sub - 1 });
     wizGo(nextPage(page, -1), { sub: 'last' });
@@ -1971,7 +2056,18 @@
     go: function (n) { wizGo(n); }, next: wizNext, back: wizBack,
     page: function () { return page; }, sub: function () { return sub; }, LAST: LAST
   };
+  /* 最初に置いた見本の子を、利用者がまだ触っていないか（年齢・収入などが初期値のまま、詳しい入力も空） */
+  var removedDefaults = [];
+  function memberUntouched(m) {
+    if (m.rel !== 'child' || m.age !== 19 || m.salary || m.pension || m.other || m.support !== 'A' ||
+      m.disability !== 'none' || !m.live || m.kokuho) return false;
+    var box = m.detail ? $('formsDetail').querySelector('[data-prefix="' + memberPrefix(m) + '"]') : null;
+    return !box || ![].some.call(box.querySelectorAll('input:not([data-item])'), function (e) {
+      return e.type === 'checkbox' ? e.checked : Number(String(e.value).replace(/,/g, '')) > 0;
+    });
+  }
   function addMember(rel, detail) {
+    removedDefaults = [];   // 家族を自分で足したら、外しておいた見本の子は戻さない
     seq++;
     roster.push({ id: seq, rel: rel, age: rel === 'child' ? 19 : rel === 'parent' ? 75 : 30,
       salary: 0, pension: 0, other: 0, support: 'A', disability: 'none',
@@ -2066,6 +2162,21 @@
       r.addEventListener('change', function () {
         // 立場を変えたら奨学金の判定も既定値に戻す（学生・夫婦は判定する／ひとりはしない）
         $('useJasso').checked = MODE_LABEL[mode()].jasso;
+        /* 最初に置いてある「子（19歳）」は学生本人モードのための見本。
+         * 「ひとりで使う」でそのまま残ると、特定扶養控除が勝手に付く。まだ触っていなければ外し、
+         * ほかの立場に戻したら（家族が空なら）置き直す。 */
+        readRoster();
+        if (mode() === 'single') {
+          roster = roster.filter(function (m) {
+            var drop = m.isDefault && memberUntouched(m);
+            if (drop) removedDefaults.push(m);
+            return !drop;
+          });
+        } else if (removedDefaults.length && !roster.length) {
+          // 外した見本の子を、外したときのまま（番号・詳しく計算するかどうかも同じで）戻す
+          roster = removedDefaults;
+          removedDefaults = [];
+        }
         renderRoster();
         refreshAll();
       });
@@ -2080,6 +2191,7 @@
       var d = e.target.closest('[data-del]');
       if (!d) return;
       roster = roster.filter(function (m) { return String(m.id) !== d.dataset.del; });
+      removedDefaults = [];   // 家族を自分で消したら、外しておいた見本の子は戻さない
       renderRoster(); refreshAll();
     });
     /* 畳んだ結果カードは、見出し（h2）を押しても開け閉めできるようにする */
@@ -2106,9 +2218,16 @@
       if (all) document.querySelectorAll('details.guide').forEach(function (d) { d.open = true; });
       window.print();
     });
-    $('resetBtn').addEventListener('click', function () {
-      if (confirm('入力内容をすべてリセットします。よろしいですか？')) location.reload();
-    });
+    /* リセットの確認はページの中で聞く（window.confirm はブラウザや設定によって出ずに取り消されることがあるため）。
+     * 読み込み直しは reload ではなく同じアドレスへの移動にする（reload だとブラウザが入力を復元することがある） */
+    var resetAsk = function (on) {
+      $('resetConfirm').classList.toggle('wiz-off', !on);
+      $('resetBtn').classList.toggle('wiz-off', on);
+      if (on) $('resetNo').focus();
+    };
+    $('resetBtn').addEventListener('click', function () { resetAsk(true); });
+    $('resetNo').addEventListener('click', function () { resetAsk(false); $('resetBtn').focus(); });
+    $('resetYes').addEventListener('click', function () { location.replace(location.pathname + location.search); });
 
     /* 配色の切替。theme.js が <head> で先に適用済みなので、ここでは
      * ボタンの押下状態を実際の設定に合わせるだけでよい。 */
@@ -2131,6 +2250,8 @@
     var isMoney = function (el) { return el && el.classList && el.classList.contains('money'); };
     document.addEventListener('input', function (e) {
       if (isMoney(e.target)) commafy(e.target);
+      // 年齢のエラーを出しているときは、直したらすぐ消す
+      if (e.target.id && /_age$/.test(e.target.id) && !$('wizError').classList.contains('wiz-off')) ageErrors();
       refreshAll();
     });
     document.addEventListener('change', function (e) {
@@ -2155,27 +2276,37 @@
       refreshAll();
     });
     document.addEventListener('focusin', function (e) {
-      if ((isMoney(e.target) || e.target.type === 'number') && e.target.value === '0') e.target.value = '';
+      if ((isMoney(e.target) || e.target.type === 'number') && e.target.value === '0' && !e.target.dataset.optional) e.target.value = '';
     });
     document.addEventListener('focusout', function (e) {
-      if (isMoney(e.target)) { if (e.target.value === '') e.target.value = '0'; else commafy(e.target); }
-      else if (e.target.type === 'number' && e.target.value === '') e.target.value = '0';
+      // data-optional の欄（支給額算定基準額の直接入力）は「空欄＝自動計算」なので、空のままにする
+      if (isMoney(e.target)) { if (e.target.value === '') { if (!e.target.dataset.optional) e.target.value = '0'; } else commafy(e.target); }
+      else if (e.target.type === 'number' && e.target.value === '' && !/_age$/.test(e.target.id)) e.target.value = '0';
     });
+    /* 退職金の「特定役員退職手当等」と「短期退職手当等」は同時に当てはまらない（所得税法第30条第4項・第5項）。
+     * 片方を選んだらもう片方を外す（capture で先に処理し、そのあとの refreshAll が両方の状態で計算する） */
+    document.addEventListener('change', function (e) {
+      var m = e.target.id && e.target.id.match(/^(.+)_retirement(Officer|Short)$/);
+      if (!m || !e.target.checked) return;
+      var other = $(m[1] + '_retirement' + (m[2] === 'Officer' ? 'Short' : 'Officer'));
+      if (other) other.checked = false;
+    }, true);
     /* ---------- ページの移動 ---------- */
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('[data-go]');
       if (!a) return;
       e.preventDefault();
-      wizGo(Number(a.dataset.go));
+      var to = Number(a.dataset.go), cur = PAGES[page - 1];
+      // 家族構成の年齢がおかしいまま、ナビで先のページへ飛ばない
+      if (cur && cur.parts.indexOf('step3') >= 0 && to > page) {
+        var bad = ageErrors();
+        if (bad.length) { bad[0].focus(); return; }
+      }
+      wizGo(to);
     });
     $('wizBack').addEventListener('click', wizBack);
     $('wizNext').addEventListener('click', wizNext);
-    // 立場を選んだら、そのまま次のページへ（キーボードでの選択では動かさない）
-    document.querySelectorAll('#modeChoices .choice').forEach(function (l) {
-      l.addEventListener('click', function () {
-        setTimeout(function () { if (page === 1) wizGo(nextPage(1, 1)); }, 260);
-      });
-    });
+    // 立場を選んでも自動では進まない（選び直しの途中で勝手に進むと迷うため）。［次へ］で進む
     // 奨学金を調べるかどうかで、奨学金のページを出し入れする
     $('useJasso').addEventListener('change', function () { buildStepNav(); if (page) wizGo(page, { noScroll: true, sub: 'keep' }); });
     /* 「あてはまるもの」と「誰ですか」のチップ。
@@ -2239,7 +2370,7 @@
     });
     chunks.push(function () { fillPref(); fillCity(); });
     // 初期の世帯構成：学生本人モードなので、学生1人を「詳しく計算する」状態で置く
-    chunks.push(function () { addMember('child', true); });
+    chunks.push(function () { addMember('child', true); roster[roster.length - 1].isDefault = true; });
     // 制度の解説にある表（HTMLに直接書いてあるもの）にも列の見出しを持たせる。
     // 狭い画面ではこれを使って縦に積み直すため。
     chunks.push(function () { labelTableCells(document); });
