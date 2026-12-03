@@ -223,7 +223,7 @@
   body[data-page="0"] .hero-main { max-width: 52%; }
   body[data-page="0"] .hero h1 { font-size: clamp(2.3rem,4.2vw,3.85rem); color: #171c24; letter-spacing: -.055em; line-height: 1.2; }
   body[data-page="0"] .hero .lead { margin: 18px 0 0; max-width: 26em; color: #343e49; font-size: .94rem; line-height: 1.8; }
-  body[data-page="0"] .site-header #freshness:not(.warn) { background: transparent; padding: 12px 0; border: 0; color: var(--ink-3); }
+  body[data-page="0"] .site-header #freshness:not(.warn) { background: transparent; padding: 8px 0; border: 0; color: var(--ink-3); }
 }
 @media screen and (max-width: 700px) {
   body[data-page="0"] .hero { padding: 25px 22px 115px; min-height: 0; border-radius: 0; align-items: start; }
