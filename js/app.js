@@ -2291,6 +2291,13 @@
       var other = $(m[1] + '_retirement' + (m[2] === 'Officer' ? 'Short' : 'Officer'));
       if (other) other.checked = false;
     }, true);
+    $('startForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var radio = document.querySelector('input[name="mode"][value="' + $('startMode').value + '"]');
+      if (radio) radio.click();
+      visited[1] = true;
+      wizGo(2);
+    });
     /* ---------- ページの移動 ---------- */
     document.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('[data-go]');

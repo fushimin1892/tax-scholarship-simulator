@@ -13,20 +13,20 @@
  */
 :root {
   color-scheme: light;
-  --bg: #f1f4fb;
-  --bg-soft: #f7f9fd;
+  --bg: #ffffff;
+  --bg-soft: #f7f8fb;
   --surface: #ffffff;
-  --surface-2: #f2f5fc;
-  --line: #d3dbec;
-  --line-soft: #e5eaf5;
+  --surface-2: #f0f1f7;
+  --line: #c9cdda;
+  --line-soft: #e0e2eb;
 
-  --ink: #0e1530;
-  --ink-2: #434f6e;
-  --ink-3: #586383;   /* 補足文にも使うので WCAG AA 4.5:1 を満たす濃さにする */
+  --ink: #1e2230;
+  --ink-2: #434958;
+  --ink-3: #596074;   /* 補足文にも使うので WCAG AA 4.5:1 を満たす濃さにする */
 
-  --brand: #2456e6;        /* 強調色（エレクトリックブルー。ダークではシアン） */
-  --brand-strong: #17389f;
-  --brand-soft: #e7edff;
+  --brand: #145dc2;        /* 強調色 */
+  --brand-strong: #124c9e;
+  --brand-soft: #eaf2ff;
   --on-accent: #ffffff;   /* --brand などの上に載せる文字色 */
 
   --kin: #6b46a8;          /* 均等割 */
@@ -41,31 +41,31 @@
   --bad: #b62b3c;
   --bad-soft: #fdebee;
 
-  --r-lg: 18px;
-  --r-md: 12px;
-  --r-sm: 8px;
-  --shadow: 0 1px 2px rgba(20, 40, 110, .06), 0 8px 24px rgba(20, 40, 110, .07);
-  --shadow-lg: 0 2px 6px rgba(20, 40, 110, .08), 0 18px 44px rgba(20, 40, 110, .12);
-  --nav-bg: rgba(255, 255, 255, .8);
+  --r-lg: 15px;
+  --r-md: 10px;
+  --r-sm: 3px;
+  --shadow: none;
+  --shadow-lg: none;
+  --nav-bg: #f7f8fb;
 }
 
 /* 端末がダーク（明示的にライトを選んでいないとき） */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #060914;
-    --bg-soft: #0a0f1f;
-    --surface: #0e1426;
-    --surface-2: #131a30;
-    --line: #26324f;
-    --line-soft: #1a2340;
-    --ink: #e9eeff;
-    --ink-2: #adb9d8;
-    --ink-3: #8795ba;
-    --brand: #5ee6ff;
-    --brand-strong: #a8f3ff;
-    --brand-soft: #0c2a3f;
-    --on-accent: #04121c;
+    --bg: #191c26;
+    --bg-soft: #222631;
+    --surface: #252a38;
+    --surface-2: #2b3040;
+    --line: #525b72;
+    --line-soft: #394153;
+    --ink: #f3f4fb;
+    --ink-2: #c5cada;
+    --ink-3: #aeb7ce;
+    --brand: #b4c2ff;
+    --brand-strong: #dbe2ff;
+    --brand-soft: #323d64;
+    --on-accent: #171d32;
     --kin: #bda6ff;
     --kin-soft: #1f1b40;
     --sho: #7fb0ff;
@@ -76,27 +76,27 @@
     --warn-soft: #33230f;
     --bad: #ff8fa3;
     --bad-soft: #3a1624;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px rgba(0, 0, 0, .35);
-    --shadow-lg: 0 2px 6px rgba(0, 0, 0, .45), 0 20px 50px rgba(0, 0, 0, .5);
-    --nav-bg: rgba(6, 9, 20, .72);
+    --shadow: none;
+    --shadow-lg: none;
+    --nav-bg: #191c26;
   }
 }
 /* ダークを明示的に選んだとき（端末がライトでも効かせる） */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #060914;
-  --bg-soft: #0a0f1f;
-  --surface: #0e1426;
-  --surface-2: #131a30;
-  --line: #26324f;
-  --line-soft: #1a2340;
-  --ink: #e9eeff;
-  --ink-2: #adb9d8;
-  --ink-3: #8795ba;
-  --brand: #5ee6ff;
-  --brand-strong: #a8f3ff;
-  --brand-soft: #0c2a3f;
-  --on-accent: #04121c;
+  --bg: #191c26;
+  --bg-soft: #222631;
+  --surface: #252a38;
+  --surface-2: #2b3040;
+  --line: #525b72;
+  --line-soft: #394153;
+  --ink: #f3f4fb;
+  --ink-2: #c5cada;
+  --ink-3: #aeb7ce;
+  --brand: #b4c2ff;
+  --brand-strong: #dbe2ff;
+  --brand-soft: #323d64;
+  --on-accent: #171d32;
   --kin: #bda6ff;
   --kin-soft: #1f1b40;
   --sho: #7fb0ff;
@@ -107,7 +107,7 @@
   --warn-soft: #33230f;
   --bad: #ff8fa3;
   --bad-soft: #3a1624;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 30px rgba(0, 0, 0, .35);
-  --shadow-lg: 0 2px 6px rgba(0, 0, 0, .45), 0 20px 50px rgba(0, 0, 0, .5);
-  --nav-bg: rgba(6, 9, 20, .72);
+  --shadow: none;
+  --shadow-lg: none;
+  --nav-bg: #191c26;
 }

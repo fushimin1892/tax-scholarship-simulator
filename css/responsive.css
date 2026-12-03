@@ -3,7 +3,7 @@
  * ==========================================================================*/
 
 /* ---------- スマートフォン基準 ----------
- * 2026年11月から、どの画面幅でもこの並べ方にする（以前は 820px・640px 以下のときだけ）。
+ * 基本の並べ方を定め、広い画面では表紙と選択肢を横に並べる。
  * 印刷には効かせない（@media screen）。紙は print.css の広い並べ方のまま。
  *
  * ねらい
@@ -21,13 +21,16 @@
   .wrap { padding: 0 13px; }
   .card { padding: 15px 14px; border-radius: var(--r-md); margin-bottom: 14px; }
   .card > h2 { font-size: 1rem; gap: 8px; }
-  .site-header { padding: 18px 0 18px; }
-  .site-header h1 { font-size: 1.32rem; }
-  .site-header .lead { font-size: .88rem; }
-  .headtop { gap: 12px; }
-  .themeswitch { width: 100%; }
-  .themeswitch button { flex: 1 1 0; padding: 9px 6px; min-height: 44px; }
-
+  .site-header { padding: 0 0 18px; }
+  .site-header .wrap, body[data-page="0"] main.wrap { max-width: 1190px; padding-inline: clamp(18px, 4vw, 42px); }
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 1.16fr); align-items: stretch; gap: clamp(26px, 5vw, 68px); padding: clamp(30px, 4vw, 52px) 0; }
+  .site-header h1 { font-size: clamp(2rem, 4vw, 3.65rem); line-height: 1.23; letter-spacing: -.035em; font-weight: 750; }
+  .site-header .lead { font-size: .96rem; line-height: 1.9; }
+  .themeswitch button { min-height: 36px; padding: 6px 14px; }
+  body:not([data-page="0"]) .hero { display: block; padding: 0; }
+  body:not([data-page="0"]) .hero h1 { margin: 0; }
+  body:not([data-page="0"]) .wrap { max-width: 840px; }
+  body:not([data-page="0"]) .stepnav .wrap { max-width: 1080px; }
   /* 指で押せる大きさ。iOSの自動ズーム回避のため文字は16px以上 */
   input[type="number"], input[type="text"], select { font-size: 16px; padding: 11px 12px; min-height: 44px; }
   .mgrid input, .mgrid select { font-size: 16px; padding: 9px 10px; min-height: 42px; }
@@ -207,4 +210,27 @@
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+}
+
+@media screen and (max-width: 700px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .desk-photo { order: -1; min-height: 0; height: clamp(120px, 36vw, 215px); }
+  .desk-photo img { object-position: center 48%; }
+  .hero { gap: 18px; padding: 18px 0 24px; }
+  .site-header h1 .h1-accent { display: inline-block; }
+  .site-header .lead { margin: 10px 0 18px; }
+  .start-form { margin-top: 12px; }
+  .start-controls button.primary { width: auto; padding: 10px 13px; }
+}
+@media screen and (min-width: 701px) {
+  main.wrap, .stepnav .wrap { padding-inline: 30px; }
+  .card { padding: 24px 28px; }
+  .choices, .grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions { flex-direction: row; align-items: center; }
+  .actions button { width: auto; }
+}
+
+@media screen and (max-width: 420px) {
+  .themeswitch button { padding-inline: 9px; }
+  .brandmark { font-size: .86rem; }
 }
