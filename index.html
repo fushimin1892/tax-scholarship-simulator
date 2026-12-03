@@ -83,23 +83,27 @@
     </div>
     <div class="hero">
       <div class="hero-main">
-        <h1>税金・奨学金<span class="h1-accent">シミュレーター</span></h1>
-        <p class="lead">家族の収入から、税額・国保の軽減割合・JASSO奨学金の支援区分を試算できます。</p>
-        <form id="startForm" class="start-form no-print">
-          <div class="start-controls"><label for="startMode"><span>どなたの収入で試算しますか？</span><select id="startMode">
-            <option value="student">学生の保護者の収入</option>
-            <option value="couple">自分と配偶者の収入</option>
-            <option value="single">自分ひとりの収入</option>
-          </select></label><button type="submit" class="primary">入力へ進む <span aria-hidden="true">→</span></button></div>
-          <a class="mode-help" href="#step1" data-go="1">選び方を確認する</a>
-        </form>
+        <h1>税金と奨学金の<span class="h1-accent">シミュレーター</span></h1>
+        <p class="lead">所得税と住民税、国保の軽減割合、JASSO奨学金の支援区分を、家族の収入から試算できます。</p>
+
       </div>
       <figure class="desk-photo no-print"><img src="icons/tax-desk.webp" width="900" height="600" alt="方眼ノートと筆記具を置いた机"></figure>
     </div>
+    <form id="startForm" class="start-form no-print">
+      <fieldset class="start-modes">
+        <legend>どなたの収入で試算しますか？</legend>
+        <div class="mode-segments">
+          <label><input type="radio" name="startMode" value="student" checked><span>学生の保護者</span></label>
+          <label><input type="radio" name="startMode" value="couple"><span>自分と配偶者</span></label>
+          <label><input type="radio" name="startMode" value="single"><span>自分ひとり</span></label>
+        </div>
+      </fieldset>
+      <div class="start-actions"><a class="mode-help" href="#step1" data-go="1">選び方を確認</a><button type="submit" class="primary">試算をはじめる <span aria-hidden="true">→</span></button></div>
+    </form>
     <details class="coverage no-print"><summary>対象年度・対応地域</summary>
       <dl><div><dt>所得税</dt><dd>令和7・8年分</dd></div><div><dt>個人住民税</dt><dd>令和8・9年度</dd></div><div><dt>国民健康保険</dt><dd>令和8年度</dd></div><div><dt>対応地域</dt><dd>全国 <b id="cityCount">1,719</b> 市区町村</dd></div></dl>
+      <p class="version"><span>結果はPDFで保存できます</span><span>分離課税・繰越控除に対応</span><span>最終更新：<span id="lastUpdated">2026年11月2日</span></span></p>
     </details>
-    <p class="version"><span>結果はPDFで保存できます</span><span>分離課税・繰越控除に対応</span><span>最終更新：<span id="lastUpdated">2026年11月2日</span></span></p>
     <p id="freshness" class="hint"></p>
   </div>
 </header>

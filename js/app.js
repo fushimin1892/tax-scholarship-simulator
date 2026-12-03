@@ -2293,7 +2293,7 @@
     }, true);
     $('startForm').addEventListener('submit', function (e) {
       e.preventDefault();
-      var radio = document.querySelector('input[name="mode"][value="' + $('startMode').value + '"]');
+      var radio = document.querySelector('input[name="mode"][value="' + $('startForm').elements.startMode.value + '"]');
       if (radio) radio.click();
       visited[1] = true;
       wizGo(2);

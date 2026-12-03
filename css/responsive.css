@@ -212,15 +212,31 @@
   * { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
 
+@media screen {
+  body[data-page="0"] .hero {
+    position: relative; isolation: isolate; display: flex; align-items: center; overflow: hidden;
+    margin: 18px 0 0; min-height: clamp(295px, 31vw, 395px);
+    padding: clamp(28px, 4vw, 58px); border-radius: 0; background: #edf2f6;
+  }
+  .hero .desk-photo { position: absolute; z-index: -1; inset: 0 0 0 34%; }
+  .hero .desk-photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #edf2f6, #edf2f6a8 16%, transparent 45%); }
+  body[data-page="0"] .hero-main { max-width: 52%; }
+  body[data-page="0"] .hero h1 { font-size: clamp(2.3rem,4.2vw,3.85rem); color: #171c24; letter-spacing: -.055em; line-height: 1.2; }
+  body[data-page="0"] .hero .lead { margin: 18px 0 0; max-width: 26em; color: #343e49; font-size: .94rem; line-height: 1.8; }
+  body[data-page="0"] .site-header #freshness:not(.warn) { background: transparent; padding: 12px 0; border: 0; color: var(--ink-3); }
+}
 @media screen and (max-width: 700px) {
-  .hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
-  .desk-photo { order: -1; min-height: 0; height: clamp(120px, 36vw, 215px); }
-  .desk-photo img { object-position: center 48%; }
-  .hero { gap: 18px; padding: 18px 0 24px; }
-  .site-header h1 .h1-accent { display: inline-block; }
-  .site-header .lead { margin: 10px 0 18px; }
-  .start-form { margin-top: 12px; }
-  .start-controls button.primary { width: auto; padding: 10px 13px; }
+  body[data-page="0"] .hero { padding: 25px 22px 115px; min-height: 0; border-radius: 0; align-items: start; }
+  body[data-page="0"] .hero-main { max-width: 100%; }
+  body[data-page="0"] .hero h1 { font-size: clamp(1.85rem, 6.8vw, 2.65rem); }
+  body[data-page="0"] .hero .lead { margin-top: 10px; font-size: .86rem; }
+  .hero .desk-photo { inset: 30% 0 0; }
+  .hero .desk-photo img { object-position: center 60%; }
+  .hero .desk-photo::after { background: linear-gradient(#edf2f6 0%, #edf2f6f2 36%, transparent 72%); }
+  .start-form { display: block; padding: 22px 0; }
+  .start-modes legend { font-size: 1rem; }
+  .start-actions { margin-top: 14px; justify-content: space-between; }
+  .start-actions button.primary { width: auto; }
 }
 @media screen and (min-width: 701px) {
   main.wrap, .stepnav .wrap { padding-inline: 30px; }
