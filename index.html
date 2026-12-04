@@ -365,7 +365,7 @@
     <ul class="kglist">
       <li><b>国民健康保険</b>（自営業・無職・年金生活・退職後など）<span class="kg ok">チェックする</span></li>
       <li><b>会社の健康保険</b>（本人も、扶養に入っている家族も）<span class="kg ng">外す</span></li>
-      <li><b>後期高齢者医療制度</b>（75歳以上）<span class="kg ng">外す</span><small>国保から移った人は、下の「特定同一世帯所属者」に数えます</small></li>
+      <li><b>後期高齢者医療制度</b>（75歳以上）<span class="kg ng">外す</span><small>国保から移った人は、下の「特定同一世帯所属者」で該当する方を選びます</small></li>
     </ul>
     <p class="hint">迷ったら、その人の保険証（マイナ保険証の資格情報）に「国民健康保険」とあるかで決めます。</p>
     <details class="fold"><summary>くわしく（よくある勘違い・世帯主が会社の健康保険のとき・出典）</summary>
@@ -387,16 +387,12 @@
       <select id="k_head"></select>
       <small class="hint">保険料は世帯主にまとめて課されます。世帯主が国保に加入していなくても、その所得は軽減判定に含まれます。</small>
     </label>
-    <label class="field">
-      <span>特定同一世帯所属者の数</span>
-      <input type="number" id="k_tokutei" min="0" value="0">
-      <small class="hint">
-        国保から<b>後期高齢者医療制度へ移った後も、同じ世帯にいる方</b>の人数。
-        「家族構成」のページでは判別できないため、ここで直接入力してください（いなければ0のまま）。
-        5割・2割軽減の基準額は、この人数も含めて1人あたり31万円・57万円ずつ上がります。
-      </small>
-    </label>
   </div>
+  <fieldset class="group" id="k_formerGroup">
+    <legend>国保から後期高齢者医療に移った家族（特定同一世帯所属者）</legend>
+    <p class="hint">国保を脱退した後も同じ世帯にいる方を選んでください。選んだ方の前年所得と給与・年金収入を軽減判定に含めます。家族が表示されない場合は「家族構成」で追加してください。</p>
+    <div class="grid rows" id="k_formerChoices"></div>
+  </fieldset>
   <div id="kokuhoAuto"></div>
   <fieldset class="group">
     <legend>軽減判定所得の調整（該当する場合だけ入力してください）</legend>
@@ -416,7 +412,7 @@
   <details class="sub">
     <summary>自動で数えた人数・所得を手動で上書きする（ふつうは開かなくて大丈夫です）</summary>
     <p class="hint">
-      下の3つは、ふだんは <b>「家族構成」のページの「国民健康保険の被保険者」チェックから自動計算</b>していて、
+      下の人数と所得は、ふだんは<b>家族構成と特定同一世帯所属者の選択から自動計算</b>していて、
       入力しても上書きされます。課税証明書などの数値をそのまま使いたいときだけ、
       いちばん下のチェックを入れてください。<b>チェックを入れている間は 「家族構成」のページの加入チェックは使われません</b>
       （まぎらわしいので、そちらは操作できないようにします）。
@@ -424,14 +420,17 @@
     <div class="grid rows">
       <label class="field"><span>国保の被保険者数（世帯内）</span><input type="number" id="k_insured" min="0" value="1">
         <small class="lockmsg" id="k_insured_lock"></small></label>
+      <label class="field"><span>特定同一世帯所属者の数</span><input type="number" id="k_tokutei" min="0" value="0">
+        <small class="lockmsg" id="k_tokutei_lock"></small></label>
       <label class="field"><span>給与所得者等の数（世帯内）</span><input type="number" id="k_salary" min="0" value="1">
         <small class="hint">給与収入55万円超の方＋公的年金収入60万円超（65歳未満）／125万円超（65歳以上）の方の合計人数</small>
         <small class="lockmsg" id="k_salary_lock"></small></label>
-      <label class="field"><span>そのほかの世帯員の総所得金額等の合計（円）</span>
+      <label class="field"><span>本人以外の軽減判定所得の合計（円）</span>
         <input type="text" class="money" inputmode="numeric" autocomplete="off" id="k_other" value="0">
+        <small class="hint">世帯主・国保加入者・特定同一世帯所属者のうち、本人を除いた方の軽減判定所得を合計します。</small>
         <small class="lockmsg" id="k_other_lock"></small></label>
       <label class="field checkline"><input type="checkbox" id="k_manual">
-        <span class="ctext"><span class="lbl">上の3つを手入力した値で計算する</span>
+        <span class="ctext"><span class="lbl">人数・所得を手入力した値で計算する</span>
         <small class="hint">チェックを外すと 「家族構成」のページから自動計算します（既定）。</small></span></label>
     </div>
   </details>

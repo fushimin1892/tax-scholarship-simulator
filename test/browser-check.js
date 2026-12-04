@@ -604,9 +604,9 @@ const check = (label, cond, detail) => {
     check('自動に戻すとチェック状態が消えずに残っている', back === 'true|true|true|3', back);
     check('自動に戻すと STEP 3 のチェックが再び操作できる', (await state('A_kokuho')).startsWith('編集可|理由なし'), await state('A_kokuho'));
 
-    // 特定同一世帯所属者は自動計算できないので、どちらのモードでも常に編集できる
-    check('特定同一世帯所属者の数は自動計算中でも編集できる',
-      (await state('k_tokutei')).startsWith('編集可'), await state('k_tokutei'));
+    // 特定同一世帯所属者も、ほかの人数と同じく手動モードでのみ上書きする
+    check('特定同一世帯所属者の数は自動計算中はロックされる',
+      (await state('k_tokutei')).startsWith('readonly|理由あり'), await state('k_tokutei'));
     await ev(`set('k_manual',true); return 1;`); await sleep(250);
     check('特定同一世帯所属者の数は手動上書き中でも編集できる',
       (await state('k_tokutei')).startsWith('編集可'), await state('k_tokutei'));
@@ -1514,6 +1514,34 @@ const check = (label, cond, detail) => {
       `予約 ${g.frRes}px / 実際 ${g.frAct}px`);
   }
   await send('Emulation.clearDeviceMetricsOverride');
+  await send('Page.navigate', { url: pageUrl }); await waitReady();
+
+  console.log('\n=== 国保の特定同一世帯所属者と給与・年金の併給 ===');
+  {
+    await ev(`mode('single'); clearMembers(); addMember('parent'); set('year','2025');
+      const id=memberIds()[0];
+      set('A_salary',0); set('A_kokuho',true); set(id+'_age',76); set(id+'_pension',2000000);
+      document.getElementById('k_former_'+id).click();`);
+    const result = () => ev(`TaxWizard.go(TaxWizard.LAST);
+      const card=[...document.querySelectorAll('#results h2')].find(h=>h.textContent.includes('国民健康保険')).parentNode;
+      return [card.querySelector('.verdict h3').textContent, ...['k_insured','k_tokutei','k_salary','k_other'].map(id=>document.getElementById(id).value)].join('|');`);
+    let got = await result();
+    check('国保から移行した親の年金200万円を含めて5割軽減', got === '5割軽減に該当します|1|1|1|750,000', got);
+    await ev(`set('k_head',memberIds()[0]);`);
+    got = await result();
+    check('元加入者が世帯主を兼ねても所得を二重に加算しない', got === '5割軽減に該当します|1|1|1|750,000', got);
+    await ev(`set('A_kokuho',false);`);
+    got = await result();
+    check('元加入者だけなら詳細・要約とも判定対象外', got.startsWith('判定対象外（国保加入者なし）|0|1|') &&
+      (await kpis()).includes('国保の軽減=判定対象外'), got);
+    await ev(`const id=memberIds()[0]; set('k_head','A'); set('A_kokuho',true);
+      set(id+'_kokuho',true); set(id+'_age',70); set(id+'_salary',950000); set(id+'_pension',1420000);`);
+    got = await result();
+    check('家族の簡易入力でも給与と年金の調整控除を適用して7割軽減', got === '7割軽減に該当します|2|0|1|370,000', got);
+    await ev(`const id=memberIds()[0]; document.querySelector('[data-detail]').click();
+      const prefix='md'+id.slice(1); set(prefix+'_salary',950000); set(prefix+'_pension',1420000);`);
+    check('同じ収入を詳細入力しても結果は一致する', await result() === got);
+  }
   await send('Page.navigate', { url: pageUrl }); await waitReady();
 
   console.log('\n=== 印刷（PDF出力） ===');

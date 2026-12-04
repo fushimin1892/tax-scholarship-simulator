@@ -496,18 +496,12 @@
    * 本来受けられる軽減が出なくなる。
    * 詳しく計算する人は、A・Bと同じく計算エンジンの personJudgeIncome を通す
    *（総所得金額等 − 退職所得 − 65歳以上の年金15万円）。 */
-  function memberJudgeIncome(m, p) {
-    if (m.detail && $(memberPrefix(m) + '_salary')) {
-      var inp = readPerson(memberPrefix(m), Number(val('year')), true);
-      return C.personJudgeIncome(inp, C.calcIncome(inp, D.RESIDENT_TAX[inp.residentYear], 'resident'));
-    }
-    // 簡易入力の人は繰越控除・退職所得の欄がないので、合計所得金額＝総所得金額等
-    var rev = memberRevenue(m);
-    var salaryIncome = Math.max(0, rev.salary - C.salaryDeduction(rev.salary, p));
-    var pensionIncome = Math.max(0, rev.pension - C.pensionDeduction(rev.pension, m.age >= 65, salaryIncome + m.other));
-    var v = salaryIncome + pensionIncome + m.other;
-    if (m.age >= 65) v -= Math.min(D.KOKUHO.pensionDeduct65, pensionIncome);
-    return Math.max(0, v);
+  function memberJudgeIncome(m, year) {
+    var inp = m.detail && $(memberPrefix(m) + '_salary')
+      ? readPerson(memberPrefix(m), year, true)
+      : { income: { salary: m.salary, pension: m.pension, pensionAge65: m.age >= 65, otherIncome: m.other },
+          family: { selfDisability: m.disability } };
+    return C.personJudgeIncome(inp, C.calcIncome(inp, D.RESIDENT_TAX[year + 1], 'resident'));
   }
 
   /* ---------- 扶養の区分を判定 ---------- */
@@ -588,13 +582,27 @@
     return C.calcIncome(input, p, 'income').gokei;
   }
 
-  /* ---------- 国保の自動集計 ----------
-   * 被保険者数 … 国保に加入している人（＋特定同一世帯所属者）。均等割の人数と軽減の基準額に効く
-   * 給与所得者等 … 世帯主（擬制世帯主を含む）＋被保険者のうち該当する人
-   * 軽減判定所得 … 世帯主（国保未加入でも）＋被保険者の所得の合計
-   */
-  function deriveKokuho(p) {
-    var insured = 0, earners = 0, otherIncome = 0, includeSelf = false;
+  function refreshFormerChoices() {
+    var choices = $('k_formerChoices');
+    var people = Array.from($('k_head').options).filter(function (o) {
+      return o.value !== 'none' && !chk(o.value + '_kokuho');
+    });
+    var signature = JSON.stringify(people.map(function (o) { return [o.value, o.text]; }));
+    if (choices.dataset.built !== signature) {
+      var selected = Array.from(choices.querySelectorAll(':checked')).map(function (el) { return el.id; });
+      choices.innerHTML = people.map(function (o) {
+        var id = 'k_former_' + o.value;
+        return '<label class="field checkline"><input type="checkbox" id="' + id + '"' +
+          (selected.indexOf(id) >= 0 ? ' checked' : '') + '><span>' + esc(o.text) + '</span></label>';
+      }).join('');
+      choices.dataset.built = signature;
+    }
+    $('k_formerGroup').hidden = people.length === 0;
+    $('k_formerGroup').disabled = chk('k_manual');
+  }
+
+  function deriveKokuho() {
+    var insured = 0, former = 0, earners = 0, otherIncome = 0, includeSelf = false;
     var head = val('k_head') || 'A';
     var isEarner = function (salary, pension, age) {
       return salary > 550000 || pension > (age >= 65 ? 1250000 : 600000);
@@ -602,7 +610,9 @@
     var year = Number(val('year'));
     ['A', 'B'].forEach(function (w) {
       if (w === 'B' && (mode() === 'single' || !meta.B.enabled)) return;
-      var counted = meta[w].kokuho || head === w;      // 被保険者 または 世帯主（擬制世帯主）
+      var isFormer = chk('k_former_' + w);
+      if (isFormer) former++;
+      var counted = meta[w].kokuho || isFormer || head === w;
       if (meta[w].kokuho) insured++;
       if (!counted) return;
       if (isEarner(num(w + '_salary'), num(w + '_pension'), meta[w].age)) earners++;
@@ -615,12 +625,14 @@
       // ただし均等割の人数（被保険者数）には入れない。
       var isHead = head === 'm' + m.id;
       if (m.kokuho) insured++;
-      if (!m.kokuho && !isHead) return;
-      otherIncome += memberJudgeIncome(m, p);
+      var isFormer = chk('k_former_m' + m.id);
+      if (isFormer) former++;
+      if (!m.kokuho && !isHead && !isFormer) return;
+      otherIncome += memberJudgeIncome(m, year);
       var rev = memberRevenue(m);
       if (isEarner(rev.salary, rev.pension, m.age)) earners++;
     });
-    return { insured: insured, earners: earners, otherIncome: otherIncome, includeSelf: includeSelf, head: head };
+    return { insured: insured, former: former, earners: earners, otherIncome: otherIncome, includeSelf: includeSelf, head: head };
   }
 
   /* ============================================================
@@ -679,11 +691,11 @@
     });
 
     // ② STEP 7 の数値欄：自動計算中は書いても上書きされるのでロックする
-    [['k_insured', '被保険者数'], ['k_salary', '給与所得者等の数'], ['k_other', 'そのほかの世帯員の所得']]
+    [['k_insured', '被保険者数'], ['k_tokutei', '特定同一世帯所属者数'], ['k_salary', '給与所得者等の数'], ['k_other', 'そのほかの世帯員の所得']]
       .forEach(function (x) {
         softLock(x[0], !manual,
-          '「家族構成」のページの加入チェックから自動計算しています（' + x[1] + '）。' +
-          'ここに直接入れたい場合は、下の「上の3つを手入力した値で計算する」にチェックを入れてください。');
+          '家族の加入状況と特定同一世帯所属者の選択から自動計算しています（' + x[1] + '）。' +
+          'ここに直接入れたい場合は、下の「人数・所得を手入力した値で計算する」にチェックを入れてください。');
       });
   }
 
@@ -782,7 +794,7 @@
     function kokuhoReminder(isChecked, age) {
       if (!anyKokuho || isChecked) return '';
       if (age >= 75) return '<br><span class="muted">75歳以上のため後期高齢者医療です。' +
-        '国保から移った方は 「国保」のページの「特定同一世帯所属者の数」に入れてください。</span>';
+        '国保から移った方は 「国保」のページの「特定同一世帯所属者」でこの人を選んでください。</span>';
       return '<br><b class="attn">⚠ この世帯には国保の加入者がいます。</b>' +
         'この人が<b>勤め先の健康保険（またはその扶養）に入っていないなら、この人も国保の被保険者</b>です。' +
         'チェックを入れてください。<b>親が加入していても、子どもは自動では入りません</b>' +
@@ -864,7 +876,8 @@
       }
     }
 
-    var k = deriveKokuho(p);
+    refreshFormerChoices();
+    var k = deriveKokuho();
     var s = '<div class="summarybox"><h3>自動で数えた人数</h3><div class="sgrid">' +
       sbox('住民税の非課税限度額の判定人数', head + '人', '本人＋同一生計配偶者＋扶養親族（16歳未満を含む）') +
       sbox(esc(labelA()) + 'の扶養親族', (fa.depUnder16 + fa.dep16_18 + fa.dep19_22 + fa.dep23_69 + fa.depOldOther + fa.depOldLiving) + '人',
@@ -891,18 +904,19 @@
         (manual ? '手入力した値で計算しています（「家族構成」のページの加入チェックは使いません）'
                 : '「家族構成」のページから自動で数えた内容') + '</h3><div class="sgrid">' +
         sbox('国保の被保険者数', useInsured + '人', '均等割の人数・軽減の基準額に効きます') +
-        sbox('特定同一世帯所属者', num('k_tokutei') + '人', '軽減の基準額では被保険者と同じように数えます') +
-        sbox('給与所得者等の数', useEarners + '人', '世帯主＋被保険者のうち該当者') +
+        sbox('特定同一世帯所属者', (manual ? num('k_tokutei') : k.former) + '人', '軽減の基準額では被保険者と同じように数えます') +
+        sbox('給与所得者等の数', useEarners + '人', '世帯主・被保険者・特定同一世帯所属者のうち該当する方') +
         sbox('本人以外の軽減判定所得', yen(useOther), manual ? '手動で上書き中' : '65歳以上は年金から15万円控除済み') +
         sbox('世帯主', headName, k.includeSelf ? '本人の所得を軽減判定に含めます' : '本人の所得は含めません') +
         '</div></div>' +
-        (useInsured + num('k_tokutei') === 0
-          ? '<div class="warn">国保の被保険者が0人です。世帯の誰も国保に加入していない場合、軽減判定は行われません。' +
-            (manual ? '「国保の被保険者数」に人数を入れてください。'
-                    : '「家族構成」のページで「この人が国民健康保険の被保険者」にチェックを入れてください。') + '</div>'
+        (useInsured === 0
+          ? '<div class="warn">国保の被保険者が0人のため、軽減判定は対象外です。' +
+            (manual ? '加入者がいる場合は「国保の被保険者数」に人数を入れてください。'
+                    : '加入者がいる場合は「家族構成」でその方の加入欄にチェックを入れてください。') + '</div>'
           : '');
       if (!manual) {
         $('k_insured').value = k.insured;
+        $('k_tokutei').value = k.former;
         $('k_salary').value = k.earners;
         $('k_other').value = Math.round(k.otherIncome).toLocaleString('ja-JP');
       }
@@ -1305,15 +1319,13 @@
     return h;
   }
 
-  /* 国保の被保険者（＋特定同一世帯所属者）が0人なら、世帯は国保に入っていないので軽減判定はしない。
-   * 「国保」のページの注意（軽減判定は行われません）と結果をそろえる。 */
-  function kokuhoNone(k) { return !k || !(k.members > 0); }
+  function kokuhoNone(k) { return !k || k.level === null; }
   function renderKokuho(k) {
     var K = D.KOKUHO, lv = k.level;
     if (kokuhoNone(k)) {
       return '<div class="card"><h2>国民健康保険料（税）の軽減判定</h2>' +
         '<div class="verdict v-info"><h3>判定対象外（国保加入者なし）</h3>' +
-        '<p>世帯に国民健康保険の被保険者・特定同一世帯所属者がいないため、軽減判定は行いません。' +
+        '<p>世帯に現在の国保加入者がいないため、軽減判定は行いません。' +
         '国保に加入している人がいる場合は、「家族構成」のページでその人の「国民健康保険に加入」にチェックを入れてください。</p></div></div>';
     }
     var cls = lv === 7 ? 'v-good' : lv === 5 ? 'v-info' : lv === 2 ? 'v-warn' : 'v-bad';

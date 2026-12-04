@@ -727,7 +727,7 @@
   function calcKokuho(input, inc) {
     var K = D.KOKUHO, k = input.kokuho;
     var steps = [];
-    // 本人が世帯主でも被保険者でもない場合、その所得は軽減判定に含めない
+    // 世帯主・被保険者・特定同一世帯所属者の本人所得を算入する
     var useSelf = k.includeSelf !== false;
     var self = 0, pensionCut = 0;
     if (useSelf) {
@@ -740,7 +740,7 @@
       }
       self = Math.max(0, base - pensionCut);
     } else {
-      steps.push({ label: '本人は世帯主でも国保の被保険者でもないため、軽減判定には含めません', amount: 0 });
+      steps.push({ label: '本人は世帯主・被保険者・特定同一世帯所属者のいずれにも該当しないため、軽減判定には含めません', amount: 0 });
     }
 
     // 世帯単位の調整（1回だけ加算する）
@@ -764,7 +764,7 @@
     var t7 = K.base + addend;
     var t5 = K.base + K.per5 * members + addend;
     var t2 = K.base + K.per2 * members + addend;
-    var level = judge <= t7 ? 7 : judge <= t5 ? 5 : judge <= t2 ? 2 : 0;
+    var level = pos(k.insured) === 0 ? null : judge <= t7 ? 7 : judge <= t5 ? 5 : judge <= t2 ? 2 : 0;
 
     return { selfJudgeIncome: self, judgeIncome: judge, steps: steps, addBack: addBack,
       members: members, salaryEarners: kyuyoCount, addend: addend,
