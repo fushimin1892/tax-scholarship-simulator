@@ -108,7 +108,9 @@
   </div>
 </header>
 
-<nav class="stepnav no-print">
+<div class="worksheet">
+<nav class="stepnav no-print" aria-label="試算の手順">
+  <h2 class="nav-title">試算の手順</h2>
   <div class="wrap" id="stepNav"></div>
 </nav>
 
@@ -182,28 +184,6 @@
 <section class="card step" id="step2">
   <h2><span class="stepno">2</span>お住まいと対象の年分</h2>
   <!-- 読みものの説明は普段は畳んでおく（2026年11月、利用者の希望） -->
-  <details class="fold notefold"><summary>「年分」と「年度」は1年ずれます</summary><div class="note">
-    <p>
-      所得は<b>年分</b>（1月〜12月の暦年）で数え、住民税・国保は<b>年度</b>で数えます。
-      <b>ある年に稼いだ分の住民税は、その翌年に納めます。</b>
-    </p>
-    <div class="tablewrap">
-    <table class="compare narrow">
-      <thead><tr><th>稼いだ年（年分）</th><th>所得税を納める時期</th><th>住民税・国保・JASSO（年度）</th><th>住民税を納める時期</th></tr></thead>
-      <tbody>
-        <tr><th>令和7年分（2025年1〜12月）</th><td>2025年の年末調整／2026年2〜3月の確定申告</td>
-          <td>令和8年度（2026年度）</td><td>2026年6月〜2027年5月</td></tr>
-        <tr class="hl"><th>令和8年分（2026年1〜12月）</th><td>2026年の年末調整／2027年2〜3月の確定申告</td>
-          <td>令和9年度（2027年度）</td><td>2027年6月〜2028年5月</td></tr>
-      </tbody>
-    </table>
-    </div>
-    <p class="hint">
-      つまり<b>いま給与から引かれている住民税は「去年の所得」で決まったもの</b>です。
-      今年の収入を入れて出るのは、<b>来年から納める住民税</b>になります。
-      国民健康保険料とJASSOの支援区分も同じずれ方をします。
-    </p>
-  </div></details>
   <div class="grid rows">
     <label class="field">
       <span>対象とする所得の年分</span>
@@ -229,8 +209,31 @@
 
   <label class="field checkline hidden" id="reducedKinRow"><input type="checkbox" id="reducedKin"><span>均等割の軽減に該当する（均等割を納める同一生計配偶者・扶養親族、またはその人を2人以上扶養している納税者。市民税均等割が1,500円になり、横浜みどり税はかかりません。複数人で計算すると全員に適用されるので、該当する人だけ別に計算してください）</span></label>
 
+  <details class="fold notefold"><summary>「年分」と「年度」は1年ずれます</summary><div class="note">
+    <p>
+      所得は<b>年分</b>（1月〜12月の暦年）で数え、住民税・国保は<b>年度</b>で数えます。
+      <b>ある年に稼いだ分の住民税は、その翌年に納めます。</b>
+    </p>
+    <div class="tablewrap">
+    <table class="compare narrow">
+      <thead><tr><th>稼いだ年（年分）</th><th>所得税を納める時期</th><th>住民税・国保・JASSO（年度）</th><th>住民税を納める時期</th></tr></thead>
+      <tbody>
+        <tr><th>令和7年分（2025年1〜12月）</th><td>2025年の年末調整／2026年2〜3月の確定申告</td>
+          <td>令和8年度（2026年度）</td><td>2026年6月〜2027年5月</td></tr>
+        <tr class="hl"><th>令和8年分（2026年1〜12月）</th><td>2026年の年末調整／2027年2〜3月の確定申告</td>
+          <td>令和9年度（2027年度）</td><td>2027年6月〜2028年5月</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="hint">
+      つまり<b>いま給与から引かれている住民税は「去年の所得」で決まったもの</b>です。
+      今年の収入を入れて出るのは、<b>来年から納める住民税</b>になります。
+      国民健康保険料とJASSOの支援区分も同じずれ方をします。
+    </p>
+  </div></details>
   <details class="sub">
-    <summary>級地・税率・均等割額を手動で調整する（市区町村を選ぶと自動で入るので、ふつうは開かなくて大丈夫です）</summary>
+    <summary>級地・税率・均等割額を手動で調整する</summary>
+    <p class="hint">市区町村に応じて自動設定されます。個別に調整したい場合に変更してください。</p>
     <div class="grid rows">
       <!-- 級地は市区町村を選ぶと自動で決まる。普段は見せず、直したい人だけがここで変える -->
       <label class="field">
@@ -496,6 +499,25 @@
 </section>
 
 <!-- ===================== 判定 ===================== -->
+<!-- ===================== 結果 ===================== -->
+<section class="step" id="stepResult">
+  <details class="export-options no-print">
+    <summary>PDFで保存・印刷</summary>
+    <div class="actions" id="printBar">
+      <button id="printBtn" class="primary">PDFで保存／印刷する</button>
+      <label class="field inline">
+        <span>PDFに入れる内容</span>
+        <select id="printScope">
+          <option value="result">判定結果のみ</option>
+          <option value="all" selected>判定結果 ＋ 制度の解説 ＋ 出典（推奨）</option>
+        </select>
+      </label>
+      <span class="hint">印刷ダイアログの「送信先／プリンター」で <strong>「PDFに保存」</strong> を選んでください。</span>
+    </div>
+  </details>
+  <div id="results"><p class="empty">計算しています…（入力に合わせて自動で表示されます）</p></div>
+</section>
+
 <div class="actions no-print" id="runBar">
   <p id="wizError" class="wiz-error wiz-off" role="alert"></p>
   <button type="button" id="wizBack" class="ghost">← 戻る</button>
@@ -507,22 +529,6 @@
     <button type="button" id="resetNo" class="ghost">やめる</button>
   </span>
 </div>
-
-<!-- ===================== 結果 ===================== -->
-<section class="step" id="stepResult">
-  <div class="actions no-print" id="printBar">
-    <button id="printBtn" class="primary">PDFで保存／印刷する</button>
-    <label class="field inline">
-      <span>PDFに入れる内容</span>
-      <select id="printScope">
-        <option value="result">判定結果のみ</option>
-        <option value="all" selected>判定結果 ＋ 制度の解説 ＋ 出典（推奨）</option>
-      </select>
-    </label>
-    <span class="hint">印刷ダイアログの「送信先／プリンター」で <strong>「PDFに保存」</strong> を選んでください。</span>
-  </div>
-  <div id="results"><p class="empty">計算しています…（入力に合わせて自動で表示されます）</p></div>
-</section>
 
 <!-- ===================== 解説 ===================== -->
 <section id="tab-guide" class="reference">
@@ -878,6 +884,7 @@
 </section>
 
 </main>
+</div>
 
 <footer class="site-footer no-print">
   <div class="wrap"><p>入力内容はこの端末内で計算され、ページを閉じると消えます。配色の設定のみ保存します。</p></div>

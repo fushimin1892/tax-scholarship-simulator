@@ -74,6 +74,7 @@ h1, h2, h3, h4 { line-height: 1.5; letter-spacing: .01em; }
 body:not([data-page="0"]) :is(.desk-photo, .start-form, .coverage) { display: none; }
 
 /* ---------- ステップナビ（上から下へ進むための現在地表示） ---------- */
+.nav-title { display: none; }
 .stepnav {
   background: var(--nav-bg); border-bottom: 1px solid var(--line);
   -webkit-backdrop-filter: blur(14px) saturate(150%); backdrop-filter: blur(14px) saturate(150%);

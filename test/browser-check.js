@@ -1367,6 +1367,26 @@ const check = (label, cond, detail) => {
    * 「項目 × 人」の表を横に並べたままだと1列70pxほどになり、金額が1文字ずつ
    * 折り返され、右端の列は画面の外に出る。縦に積み直す指定が効いているかを、
    * 実際に判定結果を出してから測って確かめる。 */
+  // PCでは入力手順と本文を左右に置き、人ごとの税額を同じ列で比較できる。
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await ev("TaxWizard.go(2); return 1;");
+  check('PC：手順の右に入力欄があり、都道府県と市区町村が横に並ぶ', await ev(`
+    const rect = s => document.querySelector(s).getBoundingClientRect();
+    return rect('.stepnav').right <= rect('main').left && rect('#pref').right <= rect('#city').left;`));
+  await ev('TaxWizard.go(3); return 1;');
+  check('家族構成：年齢と障害区分は同じ幅・高さで上端がそろう', await ev(`
+    const age = document.getElementById('A_age').getBoundingClientRect();
+    const kind = document.getElementById('A_selfDisability').getBoundingClientRect();
+    const box = document.getElementById('A_kokuho').getBoundingClientRect();
+    return Math.abs(age.width - kind.width) < 1 && age.height === kind.height &&
+      age.top === kind.top && age.height >= 44 && box.width === box.height;`));
+  await ev('TaxWizard.go(TaxWizard.LAST); return 1;');
+  check('PC：人ごとの税額表に列見出しがあり、同じ行に金額が並ぶ', await ev(`
+    const t = document.querySelector('#results table.persons');
+    const cells = t.tBodies[0].rows[0].cells;
+    return getComputedStyle(t.tHead).display === 'table-header-group' &&
+      cells[1].getBoundingClientRect().right <= cells[2].getBoundingClientRect().left + 1;`));
+
   console.log('\n=== スマホでの結果表示 ===');
   for (const w of [430, 390, 360, 320]) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: true });

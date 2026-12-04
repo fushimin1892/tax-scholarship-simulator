@@ -1538,8 +1538,21 @@
     /* 上部の要約は「誰の結果か」が分かることを最優先にする。
      * 以前は生計維持者Aの数字だけを見出しなしで並べていたため、
      * 学生本人モードで使っている人には自分の税額に見えてしまっていた。 */
-    var h = '<div class="card"><h2>判定結果の要約</h2>' +
-      '<h3>人ごとの税額</h3>' +
+    var h = '<div class="card report-summary"><h2>判定結果の要約</h2>';
+    h += '<h3>世帯としての判定</h3><div class="kpis">' +
+      kpi('住民税非課税世帯', hh.allExempt ? '該当' : '該当しない',
+        hh.allExempt ? '世帯員全員が均等割・所得割とも非課税'
+          : hh.taxed.map(function (x) { return esc(x.title); }).slice(0, 3).join('・') + ' に課税あり',
+        hh.allExempt ? 'exempt' : '') +
+      (kokuhoNone(k) ? kpi('国保の軽減', '判定対象外', '国保加入者なし', '')
+        : kpi('国保の軽減', k.level ? k.level + '割軽減' : '軽減なし', '均等割額・平等割額が対象（世帯単位）', k.level ? 'exempt' : '')) +
+      (showJasso ? kpi('JASSO 支援区分',
+        kub.id ? kub.name : kub.genmenOnly ? '授業料等減免のみ' : '対象外',
+        (kub.id ? '' : kub.genmenOnly ? '給付奨学金は0円／' : '収入基準超過／') +
+        '本人＋生計維持者の基準額 ' + yen(jassoSum), kub.id === 1 ? 'exempt' : '') : '') +
+      '</div>';
+
+    h += '<h3>人ごとの税額</h3>' +
       '<div class="tablewrap"><table class="compare persons"><thead><tr>' +
       '<th>だれの分か</th><th class="num">所得税</th><th class="num">住民税<br>合計</th>' +
       '<th class="num">うち<br>均等割</th><th class="num">うち<br>所得割</th>' +
@@ -1564,19 +1577,6 @@
     h += '</tbody></table></div>' +
       '<p class="hint">この表の金額は、下にある人ごとの明細カードと同じ数字です。' +
       '住民税は<b>人ごとに課税されます</b>（世帯でまとめて計算するものではありません）。</p>';
-
-    h += '<h3>世帯としての判定</h3><div class="kpis">' +
-      kpi('住民税非課税世帯', hh.allExempt ? '該当' : '該当しない',
-        hh.allExempt ? '世帯員全員が均等割・所得割とも非課税'
-          : hh.taxed.map(function (x) { return esc(x.title); }).slice(0, 3).join('・') + ' に課税あり',
-        hh.allExempt ? 'exempt' : '') +
-      (kokuhoNone(k) ? kpi('国保の軽減', '判定対象外', '国保加入者なし', '')
-        : kpi('国保の軽減', k.level ? k.level + '割軽減' : '軽減なし', '均等割額・平等割額が対象（世帯単位）', k.level ? 'exempt' : '')) +
-      (showJasso ? kpi('JASSO 支援区分',
-        kub.id ? kub.name : kub.genmenOnly ? '授業料等減免のみ' : '対象外',
-        (kub.id ? '' : kub.genmenOnly ? '給付奨学金は0円／' : '収入基準超過／') +
-        '本人＋生計維持者の基準額 ' + yen(jassoSum), kub.id === 1 ? 'exempt' : '') : '') +
-      '</div>';
 
     var msgs = [], NEAR = 2000000, rt = rA.resident;
     if (!hh.allExempt) {
@@ -1942,8 +1942,19 @@
       return '<a href="#" data-go="' + (i + 1) + '"' + (i + 1 === page ? ' class="on" aria-current="step"' : ' class="done' + farCls + '"') +
         ' title="' + pg.label + '"><b>' + n + '</b>' + lbl + '</a>';
     }).join('');
-    var cur = $('stepNav').querySelector('a.on');
-    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
+    var navList = $('stepNav');
+    var cur = navList.querySelector('a.on');
+    if (cur) {
+      // ナビのスクロールだけを動かし、入力中の本文の位置を保つ。
+      if (navList.scrollWidth > navList.clientWidth) {
+        navList.scrollLeft += cur.getBoundingClientRect().left - navList.getBoundingClientRect().left
+          - (navList.clientWidth - cur.offsetWidth) / 2;
+      }
+      if (navList.scrollHeight > navList.clientHeight) {
+        navList.scrollTop += cur.getBoundingClientRect().top - navList.getBoundingClientRect().top
+          - (navList.clientHeight - cur.offsetHeight) / 2;
+      }
+    }
   }
 
   /* 表紙（ページ 0）：サイトの説明だけを見せ、入力はまだ出さない。
@@ -1992,7 +2003,7 @@
     // ページの番号は、飛ばしたページを数えない（奨学金を調べない人は 10 ページになる）
     var shown = 0, total = 0;
     PAGES.forEach(function (x, i) { if (pageOn(i + 1)) { total++; if (i + 1 <= n) shown++; } });
-    $('wizHead').innerHTML = '<div class="wizbar"><span style="width:' + Math.round(shown / total * 100) + '%"></span></div>' +
+    $('wizHead').innerHTML = '<p class="wiz-position">手順 ' + shown + ' / ' + total + '</p><div class="wizbar"><span style="width:' + Math.round(shown / total * 100) + '%"></span></div>' +
       '<h2 class="wiztitle">' + pg.title + '</h2>' +
       (cur ? '<p class="wizperson"><b>' + esc(cur.title) + '</b><span>' + (sub + 1) + ' / ' + people.length + ' 人目</span></p>'
            : pg.desc ? '<p class="hint wizdesc">' + pg.desc + '</p>' : '');
@@ -2010,9 +2021,11 @@
     buildStepNav();
     if (n === LAST) run({ quiet: true });
     if (!opt.noScroll) {
-      // ナビ（と、その下に出る1行の要約）の高さぶん下げて、ページの見出しが隠れないようにする
+      var header = document.querySelector('.site-header');
       var nav = document.querySelector('.stepnav');
-      var top = $('wizHead').getBoundingClientRect().top + window.pageYOffset - (nav ? nav.offsetHeight : 0) - 56;
+      var pinned = window.matchMedia('(min-width: 1000px)').matches ? 0 : nav.offsetHeight;
+      var top = $('wizHead').getBoundingClientRect().top + window.pageYOffset - pinned - 16;
+      if (window.pageYOffset <= header.offsetHeight || pinned === 0) top = 0;
       window.scrollTo({ top: Math.max(0, top), behavior: 'auto' });
     }
   }
