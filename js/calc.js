@@ -364,14 +364,9 @@
 
     add('基礎控除', lookup(J.basic, inc.gokei));
     var tier = spouseTier(inc.gokei);
-    if (f.hasSpouse && tier >= 0) {
-      if (pos(f.spouseIncome) <= p.dependentLimit) {
-        add('配偶者控除', (f.spouseOld ? J.spouseOld : J.spouseNormal)[tier]);
-      } else if (pos(f.spouseIncome) <= p.spouseSpecialUpper) {
-        for (var i = 0; i < J.spouseSpecial.length; i++) {
-          if (pos(f.spouseIncome) <= J.spouseSpecial[i][0]) { add('配偶者特別控除', J.spouseSpecial[i][1][tier]); break; }
-        }
-      }
+    // 配偶者特別控除・特定親族特別控除の差は法定の表に当たる人がいない／表にないため加えない（data/tax-data.js の JINTEKI_SA）
+    if (f.hasSpouse && tier >= 0 && pos(f.spouseIncome) <= p.dependentLimit) {
+      add('配偶者控除', (f.spouseOld ? J.spouseOld : J.spouseNormal)[tier]);
     }
     add('扶養控除（16〜18歳）', J.dependentGeneral * pos(f.dep16_18));
     add('扶養控除（特定）', J.dependentSpecific * pos(f.dep19_22));
@@ -387,15 +382,6 @@
     if (f.singleParent === 'mother') add('ひとり親控除（母）', J.singleParentMother);
     if (f.singleParent === 'father') add('ひとり親控除（父）', J.singleParentFather);
     if (f.student && inc.gokei <= p.studentLimit) add('勤労学生控除', J.student);
-    tokuteiIncomes(f).forEach(function (v, i, arr) {
-      if (v <= p.tokuteiLower || v > p.tokuteiUpper) return;
-      for (var k = 0; k < J.tokutei.length; k++) {
-        if (v <= J.tokutei[k][0]) {
-          add('特定親族特別控除' + (arr.length > 1 ? '（' + (i + 1) + '人目）' : ''), J.tokutei[k][1]);
-          break;
-        }
-      }
-    });
     return { total: sum, list: list };
   }
 
@@ -573,8 +559,8 @@
     var taxableAllR = tSougou + tForest + sepTaxable;
     var divCreditR = dividendCredit(inc.dividendGeneral, taxableAllR, 'resident');
     var DC = D.DIVIDEND_CREDIT;
-    var divCity = Math.floor(divCreditR * (taxableAllR > DC.threshold
-      ? DC.residentCityShare.over : DC.residentCityShare.under));
+    // 1,000万円以下の部分と超える部分で市：県の比は同じ（一般 4:3、指定都市 4:1）
+    var divCity = Math.floor(divCreditR * (r.seirei ? DC.residentCityShare.seirei : DC.residentCityShare.general));
     var divPref = divCreditR - divCity;
     cityAfter = Math.max(0, cityAfter - divCity);
     prefAfter = Math.max(0, prefAfter - divPref);
@@ -593,8 +579,13 @@
     var donationBasicTarget = Math.min(donationAll, limitR);
     var donationBasic = Math.floor(Math.max(0, donationBasicTarget - DN.minimum) * DN.basicRate);
 
-    var marginalBase = tSougou - jinteki.total;
-    var marginal = marginalBase > 0 ? bracketTax(marginalBase).rate : 0;
+    /* 人的控除差調整額 ＝ 調整控除の人的控除の差（37条1号イ）＋ max(0, 所得税の基礎控除 − 48万円)
+     * （地方税法37条の2第11項1号・314条の7第11項1号。令和8年法律第2号で令和8年度分から） */
+    var itBasic = lookup(D.INCOME_TAX[input.incomeYear].basic, calcIncome(input, D.INCOME_TAX[input.incomeYear], 'income').gokei);
+    var jintekiAdjust = jinteki.total + Math.max(0, itBasic - DN.basicOffset);
+    var marginalBase = tSougou - jintekiAdjust;
+    // 控除後の額が零以上なら速算表の率、零を下回れば90％（特例控除の割合の表。37条の2第11項1号・2号）
+    var marginal = tSougou > 0 && marginalBase >= 0 ? bracketTax(marginalBase).rate : 0;
     var furusatoTarget = Math.min(furusato, limitR);
     var donationSpecial = Math.floor(Math.max(0, furusatoTarget - DN.minimum) *
       Math.max(0, DN.specialBase - marginal * DN.reconstruction));
@@ -602,7 +593,7 @@
     donationSpecial = Math.min(donationSpecial, specialCap);
 
     var donationCredit = donationBasic + donationSpecial;
-    var donCity = Math.min(cityAfter, Math.floor(donationCredit * DN.basicCityShare));
+    var donCity = Math.min(cityAfter, Math.floor(donationCredit * (r.seirei ? DN.cityShare.seirei : DN.cityShare.general)));
     var donPref = Math.min(prefAfter, donationCredit - donCity);
     cityAfter -= donCity;
     prefAfter -= donPref;
@@ -643,7 +634,7 @@
       dividendCredit: divCreditR, dividendCity: divCity, dividendPref: divPref,
       donationBasic: donationBasic, donationSpecial: donationSpecial,
       donationCredit: donationCredit, donationSpecialCap: specialCap,
-      donationMarginalRate: marginal,
+      donationMarginalRate: marginal, donationJintekiAdjust: jintekiAdjust,
       creditCity: creditCity, creditPref: creditPref,
       chosei: chosei, cityChosei: cityChosei, prefChosei: prefChosei,
       cityShotoku: cityFinal, prefShotoku: prefFinal, shotokuTotal: cityFinal + prefFinal,

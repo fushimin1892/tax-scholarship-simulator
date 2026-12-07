@@ -253,7 +253,8 @@ section('ケース11：特定親族特別控除（19〜23歳未満の子の所�
   const tR = r.resident.deduction.list.find(x => x.name === '特定親族特別控除').amount;
   eq('特定親族特別控除（所得税）', tI, 630000);
   eq('特定親族特別控除（住民税）', tR, 450000);
-  eq('人的控除の差に18万円が算入', r.resident.jinteki.list.some(x => x.name === '特定親族特別控除' && x.amount === 180000), true);
+  // 地方税法37条・314条の6の調整控除の表に特定親族特別控除の項目はない（e-Gov 2026-06-01時点の原文で確認）
+  eq('人的控除の差に特定親族特別控除は算入しない', r.resident.jinteki.list.some(x => /特定親族/.test(x.name)), false);
 }
 
 section('ケース12：名古屋市（市民税減税）');

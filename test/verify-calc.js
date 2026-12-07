@@ -690,6 +690,84 @@ section('9d. 政令指定都市の税率配分');
   eq('市民税の調整控除は4％', r.cityAdj, 2000);
   eq('道府県民税の調整控除は1％', r.prefAdj, 500);
 }
+section('9d-2. 令和9年度に課税期間が切れる県の均等割（2026-12-08 時点の各県の公式資料から）');
+{
+  /* 茨城は延長を可決（同額）。富山・石川・岐阜・和歌山は同額の延長案を審議中、長崎も同額の延長案を審議中、広島は未公表。
+   * いずれも令和9年度は上乗せ額を変えず（茨城1,000・富山500・石川500・岐阜1,000・和歌山500・広島500・長崎500円）、
+   * 画面には延長の状況を書いた名称を出す。福島は令和8年4月1日に「ふくしま森林（もり）づくり県民税」へ改称。 */
+  const want = { '茨城県': [1000, '令和13年度まで延長'], '富山県': [500, '審議中'], '石川県': [500, '審議中'],
+    '岐阜県': [1000, '審議中'], '和歌山県': [500, '審議中'], '広島県': [500, '未公表'], '長崎県': [500, '審議中'] };
+  Object.keys(want).forEach(function (n) {
+    const p = D.PREFECTURES.filter(function (x) { return x.n === n; })[0];
+    const o = (p.byYear && p.byYear[2027]) || {};
+    eq(n + ' 令和9年度の上乗せ額は変わらない', o.add === undefined ? p.add : o.add, want[n][0]);
+    eq(n + ' 令和9年度の表示に延長の状況がある', (o.tax || '').indexOf(want[n][1]) >= 0, true);
+  });
+  const f = D.PREFECTURES.filter(function (x) { return x.n === '福島県'; })[0];
+  eq('福島県の税名は改称後', f.tax.indexOf('ふくしま森林（もり）づくり県民税') === 0, true);
+  eq('福島県の上乗せは1,000円', f.add, 1000);
+}
+section('9d-3. 調整控除の人的控除差と指定都市の按分（地方税法37条・314条の6・37条の2・314条の7・附則5条。2026-12-08 e-Gov で原文確認）');
+{
+  /* 37条1号イ：基礎控除分は「五万円」の定額。合計所得2,400万円超でも2,500万円以下なら5万円 */
+  const g = (v) => Calc.calcResidentTax(base({ income: { otherIncome: v } }));
+  const basicSa = (r) => (r.jinteki.list.filter(x => x.name === '基礎控除')[0] || { amount: 0 }).amount;
+  eq('合計所得2,400万円の基礎控除分の差は5万円', basicSa(g(24000000)), 50000);
+  eq('合計所得2,400万1円の基礎控除分の差は5万円', basicSa(g(24000001)), 50000);
+  eq('合計所得2,450万1円の基礎控除分の差は5万円', basicSa(g(24500001)), 50000);
+  eq('合計所得2,500万円の基礎控除分の差は5万円', basicSa(g(25000000)), 50000);
+  eq('合計所得2,500万1円は調整控除なし', g(25000001).adjBase, 0);
+
+  /* 表(7)の配偶者特別控除は「合計所得55万円未満で控除対象配偶者に該当しない配偶者」だけ。
+   * 同一生計配偶者が58万円以下になった令和8年度以後、配偶者特別控除の対象（58万円超）に差はない */
+  const sp = Calc.calcResidentTax(base({ income: { salary: 3000000 }, family: { hasSpouse: true, spouseIncome: 800000 } }));
+  eq('配偶者の所得80万円：配偶者特別控除の差は算入しない', sp.jinteki.list.some(x => /配偶者特別控除/.test(x.name)), false);
+  eq('配偶者の所得80万円：人的控除差は基礎控除分の5万円だけ', sp.jinteki.total, 50000);
+  const sp58 = Calc.calcResidentTax(base({ income: { salary: 3000000 }, family: { hasSpouse: true, spouseIncome: 580000 } }));
+  eq('配偶者の所得58万円：配偶者控除の差5万円を算入', sp58.jinteki.total, 100000);
+  const sp58b = Calc.calcResidentTax(base({ income: { salary: 3000000 }, family: { hasSpouse: true, spouseIncome: 580001 } }));
+  eq('配偶者の所得58万1円：配偶者控除の差はなくなる', sp58b.jinteki.total, 50000);
+
+  /* 特定親族特別控除の差は表にない */
+  const tk = Calc.calcResidentTax(base({ income: { salary: 3000000 }, family: { tokuteiEnabled: true, tokuteiIncome: 800000 } }));
+  eq('特定親族特別控除の差は算入しない', tk.jinteki.list.some(x => /特定親族/.test(x.name)), false);
+
+  /* 附則5条1項・3項：配当控除の市：県は一般 1.6%:1.2%、指定都市 2.24%:0.56% */
+  const dv = (seirei) => Calc.calcResidentTax(base({
+    region: { pref: 'X', city: 'Y', seirei: seirei, cityKin: 3000, prefKin: 1000,
+      cityRate: seirei ? 8 : 6, prefRate: seirei ? 2 : 4, kyuchi: 1 },
+    income: { salary: 6000000, dividendGeneral: 1000000 } }));
+  const d0 = dv(false), d1 = dv(true);
+  eq('配当100万円の住民税の配当控除は2.8％', d0.dividendCredit, 28000);
+  eq('一般市：市町村分1.6％', d0.dividendCity, 16000);
+  eq('一般市：道府県分1.2％', d0.dividendPref, 12000);
+  eq('指定都市：市町村分2.24％', d1.dividendCity, 22400);
+  eq('指定都市：道府県分0.56％', d1.dividendPref, 5600);
+
+  /* 37条の2・314条の7：寄附金税額控除の市：県は一般 6%:4%（特例 3/5:2/5）、指定都市 8%:2%（4/5:1/5） */
+  const dn = (seirei) => Calc.calcResidentTax(base({
+    region: { pref: 'X', city: 'Y', seirei: seirei, cityKin: 3000, prefKin: 1000,
+      cityRate: seirei ? 8 : 6, prefRate: seirei ? 2 : 4, kyuchi: 1 },
+    income: { salary: 6000000 }, ded: { donationOther: 102000 } }));
+  eq('寄附10万2千円の基本控除は1万円', dn(true).donationCredit, 10000);
+}
+section('9d-4. ふるさと納税の特例控除：人的控除差調整額に「所得税の基礎控除−48万円」を足す（地方税法37条の2第11項1号、令和8年度分から）');
+{
+  /* 令和7年分の雑所得260万円・単身：所得税の基礎控除は88万円（合計所得132万円超336万円以下）。
+   * 住民税の課税総所得 260万−43万＝217万円。人的控除差調整額 5万＋(88万−48万)＝45万円。
+   * 217万−45万＝172万円（195万円以下）→ 割合 90％−5％×1.021＝84.895％。
+   * 特例控除 ＝（30,000−2,000）×84.895％＝23,770円（1円未満切捨て） */
+  const r = Calc.calcResidentTax(base({ income: { otherIncome: 2600000 }, ded: { donationFurusato: 30000 } }));
+  eq('人的控除差調整額は45万円', r.donationJintekiAdjust, 450000);
+  eq('限界税率は5％', r.donationMarginalRate, 0.05);
+  eq('特例控除は23,770円', r.donationSpecial, 23770);
+  /* 令和8年分（所得税の基礎控除104万円：合計所得489万円以下）なら 5万＋56万＝61万円 */
+  const r8 = Calc.calcResidentTax(base({ incomeYear: 2026, residentYear: 2027, income: { otherIncome: 2600000 }, ded: { donationFurusato: 30000 } }));
+  eq('令和8年分：人的控除差調整額は61万円', r8.donationJintekiAdjust, 610000);
+  /* 合計所得2,350万円超（所得税の基礎控除48万円以下）なら足す額は0 */
+  const rh = Calc.calcResidentTax(base({ income: { otherIncome: 24000000 }, ded: { donationFurusato: 30000 } }));
+  eq('合計所得2,400万円：人的控除差調整額は5万円のみ', rh.donationJintekiAdjust, 50000);
+}
 section('9e. 所得割額の調整措置');
 {
   /* 所得割を課すと手取りが非課税限度額（単身45万円）を下回る領域では、
