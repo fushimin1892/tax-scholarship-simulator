@@ -294,9 +294,12 @@ function checkInvariants(inp, tag) {
   ok('支給額算定基準額が有限・非負', finite(j.kijun) && j.kijun >= 0, tag);
   ok('支給額算定基準額が100円単位', j.kijun % 100 === 0, tag + ' → ' + j.kijun);
   ok('軽減判定所得が有限・非負', finite(k.judgeIncome) && k.judgeIncome >= 0, tag);
-  ok('軽減割合が0/2/5/7のいずれか', [0, 2, 5, 7].indexOf(k.level) >= 0, tag + ' → ' + k.level);
+  // 国保の被保険者が0人の世帯は保険料がかからないため判定対象外（level は null）
+  const noInsured = !(inp.kokuho.insured > 0);
+  ok('被保険者0人なら判定対象外（null）、それ以外は軽減割合が0/2/5/7のいずれか',
+    noInsured ? k.level === null : [0, 2, 5, 7].indexOf(k.level) >= 0, tag + ' → ' + k.level);
   ok('軽減基準額 7割 ≦ 5割 ≦ 2割', k.t7 <= k.t5 && k.t5 <= k.t2, tag);
-  ok('軽減割合と基準額が整合', (k.level === 7) === (k.judgeIncome <= k.t7), tag);
+  ok('軽減割合と基準額が整合', noInsured || (k.level === 7) === (k.judgeIncome <= k.t7), tag);
   ok('非課税限度額 均等割・所得割が有限', finite(rt.kintouLimit) && finite(rt.shotokuLimit), tag);
 }
 
