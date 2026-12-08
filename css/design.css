@@ -156,7 +156,7 @@ details.guide > *:last-child { padding-bottom: 16px; }
 .field > span { font-weight: 700; color: var(--ink-2); line-height: 1.5; }
 input[type="number"], input[type="text"], select {
   font: inherit; font-size: .95rem; padding: 9px 11px; width: 100%; min-width: 0;
-  border: 1px solid var(--line); border-radius: var(--r-sm);
+  border: 1px solid var(--field-line, var(--line)); border-radius: var(--r-sm);
   background: var(--surface); color: var(--ink); transition: border-color .12s, box-shadow .12s;
 }
 select { cursor: pointer; }
