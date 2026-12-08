@@ -265,7 +265,7 @@
 <section class="card step" id="step3">
   <h2><span class="stepno">3</span>同じ世帯にいる人を登録する</h2>
   <p class="hint">
-    ここに登録した人から、<b>扶養親族の人数・住民税の非課税限度額の判定人数・国保の被保険者数</b>を自動で数えます。
+    年齢は選んだ所得年の12月31日時点、国保の加入状況は軽減の判定日（原則4月1日、年度途中に新規加入した世帯は資格取得日）に合わせてください。ここに登録した人から、<b>扶養親族の人数・住民税の非課税限度額の判定人数・国保の被保険者数</b>を自動で数えます。
     人数を自分で数える必要はありません。
   </p>
   <label class="field checkline big jassotoggle">
@@ -316,7 +316,7 @@
 </section>
 <section class="card wizq no-print" data-q="kokuho">
   <h2>国民健康保険の細かい設定をしますか</h2>
-  <p class="hint">ふつうは「しない」で大丈夫です。被保険者の人数などは「家族構成」の加入チェックから自動で数えます。世帯主の変更・特定同一世帯所属者・土地建物の売却の特別控除・人数の手動入力などをするときは「する」を選んでください。</p>
+  <p class="hint">ふつうは「しない」で大丈夫です。被保険者の人数などは「家族構成」の加入チェックから自動で数えます。非自発的失業の特例・専従者給与・世帯主の変更・特定同一世帯所属者・土地建物の売却の特別控除・人数の手動入力などをするときは「する」を選んでください。</p>
   <div class="yesno" role="radiogroup" aria-label="国民健康保険の細かい設定をしますか">
     <label class="yn"><input type="radio" name="wq_kokuho" value="yes"><span>する</span></label>
     <label class="yn"><input type="radio" name="wq_kokuho" value="no"><span>しない</span></label>
@@ -390,7 +390,7 @@
   </div>
   <fieldset class="group" id="k_formerGroup">
     <legend>国保から後期高齢者医療に移った家族（特定同一世帯所属者）</legend>
-    <p class="hint">国保を脱退した後も同じ世帯にいる方を選んでください。選んだ方の前年所得と給与・年金収入を軽減判定に含めます。家族が表示されない場合は「家族構成」で追加してください。</p>
+    <p class="hint">国保から後期高齢者医療へ移り、移行後も同じ世帯主の世帯に継続して属する方を選んでください。選んだ方の前年所得と給与・年金収入を軽減判定に含めます。家族が表示されない場合は「家族構成」で追加してください。</p>
     <div class="grid rows" id="k_formerChoices"></div>
   </fieldset>
   <div id="kokuhoAuto"></div>
@@ -404,11 +404,15 @@
       <label class="field"><span>分離譲渡所得の特別控除額の合計（円）</span>
         <input type="text" class="money" inputmode="numeric" autocomplete="off" id="k_landSpecial" value="0">
         <small class="hint">土地建物等の譲渡で3,000万円特別控除などを使った場合、<b>軽減判定では特別控除前</b>の額で見るため、控除額を足し戻します。</small></label>
-      <label class="field"><span>事業専従者控除額・青色事業専従者給与（円）</span>
-        <input type="text" class="money" inputmode="numeric" autocomplete="off" id="k_senjusha" value="0">
-        <small class="hint">軽減判定では<b>事業主の所得に戻して</b>判定します。専従者給与を受けている国保加入者の給与所得は0とみなすため、その分は「そのほかの世帯員の所得」から除いてください。</small></label>
+
     </div>
   </fieldset>
+  <details class="sub" id="k_work">
+    <summary>非自発的失業の特例・家族の事業専従者給与</summary>
+    <p class="hint">離職時に65歳未満で、届出により特例が適用される人は、対象期間（離職日の翌日の属する月から翌年度末まで）の試算で選んでください。給与所得の30％で判定します。<a href="https://www.city.akashi.lg.jp/shimin_kenkou/kokuho_ka/hokenryo_keisan/rishoku.html" target="_blank" rel="noopener">対象となる離職理由と期間（明石市）</a></p>
+    <p class="hint">専従者給与は、受け取った人の給与収入に含めて入力し、下でその金額と支払った事業主を指定してください。白色申告は専従者控除によるみなし給与額を使います。</p>
+    <div id="k_workPeople"></div>
+  </details>
   <details class="sub">
     <summary>自動で数えた人数・所得を手動で上書きする（ふつうは開かなくて大丈夫です）</summary>
     <p class="hint">
@@ -747,7 +751,7 @@
     <summary><b>国民健康保険料（税）の軽減</b></summary>
     <p>
       世帯の所得が一定以下の場合、保険料のうち<strong>均等割額と平等割額</strong>が
-      <strong>7割・5割・2割</strong>軽減されます（所得割額は軽減の対象外です）。申請は不要です。
+      <strong>7割・5割・2割</strong>軽減されます（所得割額は軽減の対象外です）。自治体が世帯の所得を確認できれば法定軽減は自動適用されます。非自発的失業の特例は届出が必要です。
     </p>
     <div class="tablewrap">
     <table class="compare">
@@ -782,11 +786,12 @@
       <ul>
         <li>世帯主（擬制世帯主を含む）・被保険者・特定同一世帯所属者<strong>全員</strong>の前年の総所得金額等を合計します。</li>
         <li>基礎控除・社会保険料控除などの<strong>所得控除は差し引きません</strong>。</li>
+        <li>非自発的失業の特例の対象期間中は、届出をした人の給与所得を30％として軽減判定します。</li>
         <li>退職金を一時金で受け取った<strong>退職所得は含めません</strong>。</li>
         <li>純損失・雑損失の<strong>繰越控除は適用した後</strong>の額で判定します。</li>
         <li>65歳以上の方の公的年金等に係る所得からは、さらに<strong>15万円</strong>を控除します。</li>
         <li>土地建物等の分離譲渡所得は<strong>特別控除前</strong>の額で判定します（住民税の所得割は特別控除後なので逆です）。</li>
-        <li>事業専従者控除・青色事業専従者給与は<strong>事業主の所得に戻して</strong>判定し、専従者給与を受けている加入者の所得は0とみなします。</li>
+        <li>事業専従者控除・青色事業専従者給与は<strong>事業主の所得に戻して</strong>判定し、専従者が受け取った対象の給与だけを除きます。</li>
       </ul>
     </div>
     <div class="note">
@@ -794,7 +799,7 @@
       <ul>
         <li><strong>未就学児の均等割5割軽減</strong>：上記の軽減適用後の均等割額をさらに5割軽減。</li>
         <li><strong>産前産後期間の免除</strong>：出産予定月の前月から4か月分（多胎妊娠は6か月分）の所得割・均等割を免除。</li>
-        <li><strong>非自発的失業者の軽減</strong>：倒産・解雇等による離職の場合、給与所得を<strong>100分の30</strong>とみなして算定。</li>
+
         <li><strong>災害・所得の激減等による減免</strong>：自治体ごとの条例で定められています。</li>
       </ul>
       <p class="warn">⚠ 保険料率・賦課限度額は市区町村ごとに異なります。本サイトは<strong>軽減判定のみ</strong>を行い、保険料額そのものは算出しません。</p>

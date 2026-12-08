@@ -219,7 +219,7 @@
     return [
     '<fieldset class="group g1"><legend>① 総合課税の収入・所得</legend>' + chipsHtml(p, 'g1') + '<div class="grid rows">' +
       fld(p + '_salary', '給与収入（円）', '源泉徴収票の「支払金額」。複数ある場合は合計。') +
-      fld(p + '_pension', '公的年金等の収入（円）', '国民年金・厚生年金・企業年金など') +
+      fld(p + '_pension', '公的年金等の収入（円）', '課税対象の老齢年金・企業年金など。非課税の遺族年金・障害年金は除きます。') +
       fld(p + '_business', '事業所得の金額（円）', '収入金額 − 必要経費（青色申告特別控除後）') +
       fld(p + '_realEstate', '不動産所得の金額（円）', '') +
       fld(p + '_otherIncome', 'その他の所得の金額（円）', '雑所得（業務・その他）など。下に専用欄がある所得はそちらへ') +
@@ -378,7 +378,7 @@
       (m.detail
         ? ''
         : '<label class="field"><span>給与収入（円）</span><input type="text" class="money" inputmode="numeric" id="' + id + '_salary" value="' + m.salary.toLocaleString('ja-JP') + '"></label>' +
-          '<label class="field"><span>公的年金等の収入（円）</span><input type="text" class="money" inputmode="numeric" id="' + id + '_pension" value="' + m.pension.toLocaleString('ja-JP') + '"></label>' +
+          '<label class="field"><span>公的年金等の収入（円）</span><input type="text" class="money" inputmode="numeric" id="' + id + '_pension" value="' + m.pension.toLocaleString('ja-JP') + '"><small class="hint">非課税の遺族年金・障害年金を除く</small></label>' +
           '<label class="field"><span>その他の所得（円）</span><input type="text" class="money" inputmode="numeric" id="' + id + '_other" value="' + m.other.toLocaleString('ja-JP') + '"></label>') +
       '<label class="field"><span>だれの扶養に入れるか</span><select id="' + id + '_support">' +
       '<option value="A">' + esc(shortLabel('A')) + '（A）</option>' +
@@ -392,6 +392,8 @@
       KOKUHO_HINT +
       '<small class="lockmsg" id="' + id + '_kokuho_lock"></small></span></label>' +
       '</div>' +
+      (m.addedAsHead ? '<label class="field checkline"><input type="checkbox" id="' + id + '_headZero"' +
+        (m.headZero ? ' checked' : '') + '><span>世帯主の前年所得が0円であることを確認した</span></label>' : '') +
       '<label class="field checkline detailtoggle"><input type="checkbox" data-detail="' + m.id + '"' + (m.detail ? ' checked' : '') + '>' +
       '<span>この人の税金も詳しく計算する' +
       '<small class="hint">オンにすると、このあとの「所得」「所得控除」などのページに、この人の番が出ます' +
@@ -447,15 +449,20 @@
         m.pension = num(id + '_pension');
         m.other = num(id + '_other');
       }
+      m.headZero = chk(id + '_headZero');
       m.support = val(id + '_support');
       m.disability = val(id + '_disability');
       m.live = chk(id + '_live');
-      m.kokuho = chk(id + '_kokuho');
+      m.kokuho = m.age < 75 && chk(id + '_kokuho');
+      $(id + '_kokuho').checked = m.kokuho;
     });
     ['A', 'B'].forEach(function (w) {
       if ($(w + '_age')) meta[w].age = clampAge(num(w + '_age'));
       if ($(w + '_selfDisability')) meta[w].disability = val(w + '_selfDisability');
-      if ($(w + '_kokuho')) meta[w].kokuho = chk(w + '_kokuho');
+      if ($(w + '_kokuho')) {
+        meta[w].kokuho = meta[w].age < 75 && chk(w + '_kokuho');
+        $(w + '_kokuho').checked = meta[w].kokuho;
+      }
       if ($(w + '_rel')) meta[w].rel = val(w + '_rel');
     });
     meta.B.enabled = mode() !== 'single' && meta.B.wanted;
@@ -481,27 +488,13 @@
     var pen = Math.max(0, m.pension - C.pensionDeduction(m.pension, m.age >= 65, sal + m.other));
     return sal + pen + m.other;
   }
-  /* 国保の「給与所得者等」の判定に使う収入 */
-  function memberRevenue(m) {
-    if (m.detail && $(memberPrefix(m) + '_salary')) {
-      return { salary: num(memberPrefix(m) + '_salary'), pension: num(memberPrefix(m) + '_pension') };
-    }
-    return { salary: m.salary, pension: m.pension };
-  }
-  /* 世帯員の国保の軽減判定所得。
-   *
-   * 扶養判定に使う memberIncome() は「合計所得金額」＝繰越控除の“前”だが、
-   * 国保の軽減判定は「総所得金額等」＝繰越控除の“後”で見る。ここを取り違えると、
-   * 株の譲渡損失を繰り越している人の判定所得が実際より大きく出て、
-   * 本来受けられる軽減が出なくなる。
-   * 詳しく計算する人は、A・Bと同じく計算エンジンの personJudgeIncome を通す
-   *（総所得金額等 − 退職所得 − 65歳以上の年金15万円）。 */
-  function memberJudgeIncome(m, year) {
-    var inp = m.detail && $(memberPrefix(m) + '_salary')
-      ? readPerson(memberPrefix(m), year, true)
-      : { income: { salary: m.salary, pension: m.pension, pensionAge65: m.age >= 65, otherIncome: m.other },
-          family: { selfDisability: m.disability } };
-    return C.personJudgeIncome(inp, C.calcIncome(inp, D.RESIDENT_TAX[year + 1], 'resident'));
+  function kokuhoPersonInput(id, year) {
+    if (id === 'A' || id === 'B') return readPerson(id, year);
+    var m = roster.find(function (member) { return 'm' + member.id === id; });
+    if (m.detail) return readPerson(memberPrefix(m), year, true);
+    return { residentYear: year + 1,
+      income: { salary: m.salary, pension: m.pension, pensionAge65: m.age >= 65, otherIncome: m.other },
+      family: { selfDisability: m.disability } };
   }
 
   /* ---------- 扶養の区分を判定 ---------- */
@@ -601,38 +594,76 @@
     $('k_formerGroup').disabled = chk('k_manual');
   }
 
+  function refreshKokuhoWork(people) {
+    var wrap = $('k_workPeople');
+    Array.from(wrap.children).forEach(function (row) {
+      if (!people.some(function (o) { return o.value === row.dataset.person; })) row.remove();
+    });
+    people.forEach(function (o) {
+      var id = o.value, row = $('k_work_' + id);
+      if (!row) {
+        row = document.createElement('fieldset');
+        row.className = 'group'; row.dataset.person = id; row.id = 'k_work_' + id;
+        row.innerHTML = '<legend></legend><div class="grid rows">' +
+          '<label class="field checkline"><input type="checkbox" id="k_job_' + id + '"><span>非自発的失業の特例が適用される</span></label>' +
+          fld('k_received_' + id, '給与収入のうち、受け取った専従者給与等（円）') +
+          sel('k_payer_' + id, 'この専従者給与を支払った事業主', []) +
+          fld('k_extra_' + id, '家族構成に登録していない専従者に支払った額（円）', '登録した家族への支払いは、受け取った人の欄に一度だけ入力します。') + '</div>';
+        wrap.appendChild(row);
+      }
+      row.querySelector('legend').textContent = o.text;
+      var payer = $('k_payer_' + id);
+      var options = '<option value="">事業主を選んでください</option>' + people.filter(function (other) { return other.value !== id; }).map(function (other) {
+        return '<option value="' + other.value + '">' + esc(other.text) + '</option>';
+      }).join('') + '<option value="outside">登録していない事業主</option>';
+      if (payer.dataset.built !== options) {
+        var previous = payer.value;
+        payer.innerHTML = options;
+        payer.value = Array.from(payer.options).some(function (option) { return option.value === previous; }) ? previous : '';
+        payer.dataset.built = options;
+      }
+      payer.disabled = !num('k_received_' + id);
+    });
+  }
+
   function deriveKokuho() {
-    var insured = 0, former = 0, earners = 0, otherIncome = 0, includeSelf = false;
-    var head = val('k_head') || 'A';
-    var isEarner = function (salary, pension, age) {
-      return salary > 550000 || pension > (age >= 65 ? 1250000 : 600000);
-    };
-    var year = Number(val('year'));
-    ['A', 'B'].forEach(function (w) {
-      if (w === 'B' && (mode() === 'single' || !meta.B.enabled)) return;
-      var isFormer = chk('k_former_' + w);
-      if (isFormer) former++;
-      var counted = meta[w].kokuho || isFormer || head === w;
-      if (meta[w].kokuho) insured++;
-      if (!counted) return;
-      if (isEarner(num(w + '_salary'), num(w + '_pension'), meta[w].age)) earners++;
-      if (w === 'A') { includeSelf = true; return; }
-      var inB = readPerson('B', year);
-      otherIncome += C.personJudgeIncome(inB, C.calcIncome(inB, D.RESIDENT_TAX[inB.residentYear], 'resident'));
+    var people = Array.from($('k_head').options).filter(function (o) { return o.value !== 'none'; });
+    refreshKokuhoWork(people);
+    var year = Number(val('year')), head = val('k_head') || 'A';
+    var k = { insured: 0, former: 0, earners: 0, otherIncome: 0, includeSelf: false, head: head };
+    var work = {};
+    people.forEach(function (o) {
+      var id = o.value;
+      work[id] = { jobLoss: chk('k_job_' + id), received: num('k_received_' + id), paid: num('k_extra_' + id) };
     });
-    roster.forEach(function (m) {
-      // 世帯主は国保に入っていなくても（擬制世帯主）所得を軽減判定に含める。
-      // ただし均等割の人数（被保険者数）には入れない。
-      var isHead = head === 'm' + m.id;
-      if (m.kokuho) insured++;
-      var isFormer = chk('k_former_m' + m.id);
-      if (isFormer) former++;
-      if (!m.kokuho && !isHead && !isFormer) return;
-      otherIncome += memberJudgeIncome(m, year);
-      var rev = memberRevenue(m);
-      if (isEarner(rev.salary, rev.pension, m.age)) earners++;
+    people.forEach(function (o) {
+      var payer = work[val('k_payer_' + o.value)];
+      if (payer) payer.paid += work[o.value].received;
+      if (work[o.value].received && !val('k_payer_' + o.value)) {
+        k.pendingReason = o.text + 'の専従者給与を支払った事業主を「国保」で選んでください。';
+      }
     });
-    return { insured: insured, former: former, earners: earners, otherIncome: otherIncome, includeSelf: includeSelf, head: head };
+    people.forEach(function (o) {
+      var id = o.value, insured = chk(id + '_kokuho'), former = chk('k_former_' + id);
+      if (insured) k.insured++;
+      if (former) k.former++;
+      if (!insured && !former && head !== id) return;
+      var input = kokuhoPersonInput(id, year), income = input.income, a = work[id];
+      if (a.received > income.salary && (!chk('k_manual') || id === 'A')) {
+        k.pendingReason = o.text + 'の専従者給与が給与収入を超えています。給与収入には専従者給与を含めた総額を入力してください。';
+      }
+      if (income.salary - a.received > 550000 || income.pension > (income.pensionAge65 ? 1250000 : 600000)) k.earners++;
+      if (id === 'A') { k.includeSelf = true; k.selfAdjustment = a; }
+      else {
+        var adjusted = C.kokuhoIncome(input, a);
+        k.otherIncome += C.personJudgeIncome(input, adjusted);
+        if (id === head && !chk('k_manual') && $(id + '_headZero') && !chk(id + '_headZero') &&
+            !income.salary && !income.pension && !adjusted.gokei) {
+          k.pendingReason = '「家族構成」で世帯主の前年の収入を入力してください。所得が0円の場合は確認欄を選んでください。';
+        }
+      }
+    });
+    return k;
   }
 
   /* ============================================================
@@ -685,7 +716,8 @@
     var boxes = ['A_kokuho', 'B_kokuho'].concat(
       roster.map(function (m) { return 'm' + m.id + '_kokuho'; }));
     boxes.forEach(function (id) {
-      softLock(id, manual,
+      var overAge = num(id.replace('_kokuho', '_age')) >= 75;
+      softLock(id, manual || overAge, overAge ? '75歳以上は後期高齢者医療の対象です。' :
         '「国保」のページで「手動で上書きする」を選んでいるため、この加入チェックは使われません。' +
         '自動で数えさせたい場合は 「国保」のページのチェックを外してください。');
     });
@@ -755,17 +787,28 @@
     var wrap = $('formsDetail');
     var want = roster.filter(function (m) { return m.detail; });
     Array.prototype.slice.call(wrap.children).forEach(function (el) {
-      if (!want.some(function (m) { return memberPrefix(m) === el.dataset.prefix; })) wrap.removeChild(el);
+      if (!want.some(function (m) { return memberPrefix(m) === el.dataset.prefix; })) {
+        var member = memberByPrefix(el.dataset.prefix);
+        if (member) member.detailForm = el;
+        el.remove();
+      }
     });
     want.forEach(function (m) {
       var pfx = memberPrefix(m);
       var el = wrap.querySelector('[data-prefix="' + pfx + '"]');
       if (el) { el.querySelector('h3').textContent = memberTitle(m); return; }
-      el = document.createElement('div');
-      el.dataset.prefix = pfx;
-      el.className = 'detailperson';
-      el.innerHTML = '<h3>' + esc(memberTitle(m)) + '</h3>' + personForm(pfx);
+      el = m.detailForm || document.createElement('div');
+      if (!m.detailForm) {
+        el.dataset.prefix = pfx;
+        el.className = 'detailperson';
+        el.innerHTML = '<h3></h3>' + personForm(pfx);
+      }
+      el.querySelector('h3').textContent = memberTitle(m);
       wrap.appendChild(el);
+      m.detailForm = null;
+      setMoney(pfx + '_salary', m.salary);
+      setMoney(pfx + '_pension', m.pension);
+      setMoney(pfx + '_otherIncome', m.other);
     });
     $('step6').classList.toggle('hidden', want.length === 0);
   }
@@ -843,7 +886,7 @@
           roster.map(function (m) {
             return '<option value="m' + m.id + '">' + esc(memberTitle(m)) + '</option>';
           }).join('') +
-          '<option value="none">上記以外の人（この世帯に登録していない方）</option>';
+          '<option value="none">未登録の世帯主を追加して収入を入力</option>';
         headSel.value = [...headSel.options].some(function (o) { return o.value === cur; }) ? cur : 'A';
         headSel.dataset.built = want;
       }
@@ -909,6 +952,7 @@
         sbox('本人以外の軽減判定所得', yen(useOther), manual ? '手動で上書き中' : '65歳以上は年金から15万円控除済み') +
         sbox('世帯主', headName, k.includeSelf ? '本人の所得を軽減判定に含めます' : '本人の所得は含めません') +
         '</div></div>' +
+        (useInsured > 0 && k.pendingReason ? '<div class="warn">' + esc(k.pendingReason) + '</div>' : '') +
         (useInsured === 0
           ? '<div class="warn">国保の被保険者が0人のため、軽減判定は対象外です。' +
             (manual ? '加入者がいる場合は「国保の被保険者数」に人数を入れてください。'
@@ -1107,7 +1151,8 @@
       kokuho: {
         insured: num('k_insured'), tokutei: num('k_tokutei'),
         salaryEarners: num('k_salary'), otherMembersIncome: num('k_other'),
-        landSpecialDeduction: num('k_landSpecial'), senjusha: num('k_senjusha'),
+        landSpecialDeduction: num('k_landSpecial'), selfAdjustment: p === 'A' ? lastKokuho.selfAdjustment : undefined,
+        pendingReason: lastKokuho.pendingReason,
         includeSelf: lastKokuho.includeSelf
       }
     };
@@ -1322,6 +1367,8 @@
   function kokuhoNone(k) { return !k || k.level === null; }
   function renderKokuho(k) {
     var K = D.KOKUHO, lv = k.level;
+    if (k.pendingReason) return '<div class="card"><h2>国民健康保険料（税）の軽減判定</h2>' +
+      '<div class="verdict v-info"><h3>判定保留（入力を確認してください）</h3><p>' + esc(k.pendingReason) + '</p></div></div>';
     if (kokuhoNone(k)) {
       return '<div class="card"><h2>国民健康保険料（税）の軽減判定</h2>' +
         '<div class="verdict v-info"><h3>判定対象外（国保加入者なし）</h3>' +
@@ -1338,7 +1385,7 @@
         '<b>' + K.year + 'の基準（5割' + man(K.per5) + '・2割' + man(K.per2) + '）で判定しています</b>。公表後に変わる可能性があります。</div>' : '') +
       '<div class="verdict ' + cls + '"><h3>' + (lv ? lv + '割軽減に該当します' : '軽減には該当しません') + '</h3>' +
       '<span class="big">' + (lv ? '均等割額・平等割額が ' + lv + '割軽減' : '軽減割合 0割') + '</span>' +
-      '<p>軽減の対象は<b>均等割額と平等割額</b>で、所得割額は軽減されません。申請は不要です。</p></div>' +
+      '<p>軽減の対象は<b>均等割額と平等割額</b>で、所得割額はこの軽減の対象外です。所得の申告状況が確認できていることが前提です。非自発的失業の特例には届出が必要です。</p></div>' +
       stepBar([['7割軽減', '最も手厚い'], ['5割軽減', ''], ['2割軽減', ''], ['軽減なし', '全額負担']],
         lv === 7 ? 0 : lv === 5 ? 1 : lv === 2 ? 2 : 3) +
       '<table class="detail"><caption>軽減判定所得の計算過程</caption>' +
@@ -1363,7 +1410,7 @@
       '<div class="warn"><b>本サイトが判定するのは「軽減割合」だけです。</b>保険料率（所得割率・均等割額・平等割額）は市区町村ごとに異なるため、' +
       '保険料額そのものは算出していません。実際の金額はお住まいの市区町村の料率表でご確認ください。<br>' +
       'また、未就学児の均等割5割軽減、令和8年度に新設された子ども・子育て支援納付金分（18歳到達年度末までの子どもは均等割10割軽減）、' +
-      '産前産後期間の免除、非自発的失業者の軽減（給与所得を100分の30とみなす）などは、上の7割・5割・2割軽減とは別に適用されます。</div>' +
+      '産前産後期間の免除などは、上の7割・5割・2割軽減とは別に適用されます。</div>' +
       '<div class="note"><h3>軽減判定所得は住民税の所得と少し違います</h3><ul>' +
       '<li>退職金を一時金で受け取った<b>退職所得は含めません</b>。</li>' +
       '<li>純損失・雑損失の<b>繰越控除は適用した後</b>の額で判定します。</li>' +
@@ -1556,7 +1603,8 @@
         hh.allExempt ? '世帯員全員が均等割・所得割とも非課税'
           : hh.taxed.map(function (x) { return esc(x.title); }).slice(0, 3).join('・') + ' に課税あり',
         hh.allExempt ? 'exempt' : '') +
-      (kokuhoNone(k) ? kpi('国保の軽減', '判定対象外', '国保加入者なし', '')
+      (k.pendingReason ? kpi('国保の軽減', '判定保留', esc(k.pendingReason), '')
+        : kokuhoNone(k) ? kpi('国保の軽減', '判定対象外', '国保加入者なし', '')
         : kpi('国保の軽減', k.level ? k.level + '割軽減' : '軽減なし', '均等割額・平等割額が対象（世帯単位）', k.level ? 'exempt' : '')) +
       (showJasso ? kpi('JASSO 支援区分',
         kub.id ? kub.name : kub.genmenOnly ? '授業料等減免のみ' : '対象外',
@@ -2091,11 +2139,11 @@
       return e.type === 'checkbox' ? e.checked : Number(String(e.value).replace(/,/g, '')) > 0;
     });
   }
-  function addMember(rel, detail) {
+  function addMember(rel, detail, asHead) {
     removedDefaults = [];   // 家族を自分で足したら、外しておいた見本の子は戻さない
     seq++;
     roster.push({ id: seq, rel: rel, age: rel === 'child' ? 19 : rel === 'parent' ? 75 : 30,
-      salary: 0, pension: 0, other: 0, support: 'A', disability: 'none',
+      salary: 0, pension: 0, other: 0, addedAsHead: !!asHead, support: asHead ? 'none' : 'A', disability: 'none',
       live: true, kokuho: false, detail: !!detail });
     renderRoster();
     refreshAll();
@@ -2182,6 +2230,13 @@
     $('city').addEventListener('change', function () { syncRegion(); refreshAll(); });
     $('reducedKin').addEventListener('change', function () { syncRegion(); refreshAll(); });
     // 年度で超過課税の税率が変わる県があるので、地域の税率も入れ直す
+    $('k_head').addEventListener('change', function () {
+      if (this.value !== 'none') return;
+      addMember('other', false, true);
+      this.value = 'm' + seq;
+      wizGo(3);
+      $('m' + seq + '_salary').focus();
+    });
     $('year').addEventListener('change', function () { updateYearNote(); syncRegion(); refreshAll(); });
     document.querySelectorAll('input[name="mode"]').forEach(function (r) {
       r.addEventListener('change', function () {
@@ -2283,7 +2338,16 @@
       // 「この人の税金も詳しく計算する」の切り替え
       if (e.target.dataset && e.target.dataset.detail) {
         var m = roster.filter(function (x) { return String(x.id) === e.target.dataset.detail; })[0];
-        if (m) { m.detail = e.target.checked; renderRoster(); refreshAll(); }
+        if (m) {
+          if (m.detail && !e.target.checked) {
+            var prefix = memberPrefix(m);
+            m.salary = num(prefix + '_salary');
+            m.pension = num(prefix + '_pension');
+            m.other = num(prefix + '_otherIncome');
+          }
+          m.detail = e.target.checked;
+          renderRoster(); refreshAll();
+        }
         return;
       }
       // 学生本人を自分で選んだら、以後は自動で上書きしない

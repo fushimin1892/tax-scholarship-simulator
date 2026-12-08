@@ -1535,12 +1535,34 @@ const check = (label, cond, detail) => {
     check('元加入者だけなら詳細・要約とも判定対象外', got.startsWith('判定対象外（国保加入者なし）|0|1|') &&
       (await kpis()).includes('国保の軽減=判定対象外'), got);
     await ev(`const id=memberIds()[0]; set('k_head','A'); set('A_kokuho',true);
-      set(id+'_kokuho',true); set(id+'_age',70); set(id+'_salary',950000); set(id+'_pension',1420000);`);
+      set(id+'_age',70); set(id+'_kokuho',true); set(id+'_salary',950000); set(id+'_pension',1420000);`);
     got = await result();
     check('家族の簡易入力でも給与と年金の調整控除を適用して7割軽減', got === '7割軽減に該当します|2|0|1|370,000', got);
-    await ev(`const id=memberIds()[0]; document.querySelector('[data-detail]').click();
-      const prefix='md'+id.slice(1); set(prefix+'_salary',950000); set(prefix+'_pension',1420000);`);
-    check('同じ収入を詳細入力しても結果は一致する', await result() === got);
+    await ev(`document.querySelector('[data-detail]').click();`);
+    check('詳細入力へ切り替えても給与・年金と判定を引き継ぐ', await result() === got);
+    await ev(`const id=memberIds()[0], prefix='md'+id.slice(1); set(prefix+'_salary',1000000);
+      document.querySelector('[data-detail]').click();`);
+    got = await result();
+    check('詳細で変えた給与も簡易欄に戻る', got === '7割軽減に該当します|2|0|1|420,000', got);
+  }
+  await send('Page.navigate', { url: pageUrl }); await waitReady();
+  {
+    const verdict = () => ev(`TaxWizard.go(TaxWizard.LAST);
+      const h=[...document.querySelectorAll('#results h2')].find(el=>el.textContent.includes('国民健康保険'));
+      return h.parentNode.querySelector('.verdict h3').textContent;`);
+    await ev(`mode('single'); clearMembers(); set('year',2025); set('A_kokuho',true); set('A_salary',2000000); set('k_job_A',true);`);
+    check('離職特例は給与所得132万円の30％で7割軽減', (await verdict()).includes('7割軽減'));
+    await ev(`set('k_job_A',false); set('A_salary',0); set('k_head','none');`);
+    check('追加した世帯主の所得が未入力なら保留', (await verdict()).includes('判定保留'));
+    await ev(`set(memberIds()[0]+'_salary',2000000);`);
+    check('未加入の世帯主の給与200万円を含める', (await verdict()).includes('該当しません'));
+    await ev(`const id=memberIds()[0]; set(id+'_kokuho',true); set(id+'_salary',1000000);
+      set('k_received_'+id,1000000); set('k_payer_'+id,'A');`);
+    check('家族内の専従者給与100万円を一度だけ計上', (await verdict()).includes('5割軽減') &&
+      await ev(`return document.getElementById('k_salary').value==='0';`));
+    await ev(`set('A_age',78); set(memberIds()[0]+'_kokuho',false);`);
+    check('78歳の加入チェックを解除・ロックし、判定対象外', (await verdict()).includes('判定対象外') &&
+      await ev(`const e=document.getElementById('A_kokuho');return e.disabled&&!e.checked;`));
   }
   await send('Page.navigate', { url: pageUrl }); await waitReady();
 

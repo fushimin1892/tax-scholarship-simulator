@@ -852,6 +852,12 @@ section('10. JASSO 支給額算定基準額と区分');
  * ======================================================================== */
 section('11. 国保の軽減判定（令和8年度）');
 {
+  const laidOff = base({ income: { salary: 2000000, otherIncome: 200000 },
+    carryover: { netLoss: 100000 }, kokuho: { insured: 1, selfAdjustment: { jobLoss: true } } });
+  eq('対象者の給与のみを30％にし、繰越損失を一度だけ引く', Calc.calcAll(laidOff).kokuho.judgeIncome, 496000);
+  eq('失業特例は住民税の給与所得に影響しない', Calc.calcResidentTax(laidOff).income.salaryIncome, 1320000);
+  const worker = base({ income: { salary: 2000000 }, kokuho: { insured: 1, selfAdjustment: { received: 1000000 } } });
+  eq('専従者給与を収入から除き、他社の給与に給与所得控除を再計算', Calc.calcAll(worker).kokuho.judgeIncome, 350000);
   const K = D.KOKUHO;
   const run = function (o, kok) {
     const inp = base(Object.assign({ kokuho: Object.assign({ insured: 1, tokutei: 0,

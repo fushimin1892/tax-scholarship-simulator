@@ -110,7 +110,7 @@
   }
 
   /* ---------- 各種所得の集計と繰越控除 ---------- */
-  function calcIncome(input, p, mode) {
+  function calcIncome(input, p, mode, jobLoss) {
     var inc = input.income, f = input.family, co = input.carryover || {};
 
     /* --- 総合課税 --- */
@@ -137,6 +137,7 @@
       adj2 = Math.max(0, Math.min(salary1, 100000) + Math.min(pension, 100000) - 100000);
     }
     var salaryFinal = Math.max(0, salary1 - adj2);
+    if (jobLoss) salaryFinal = Math.floor(salaryFinal * 30 / 100);
 
     /* --- 利子所得（総合課税）---
      * 源泉分離課税で申告不要のものは入力しない。国外の預金利子など申告するものだけ。
@@ -715,6 +716,17 @@
     return Math.max(0, v);
   }
 
+  // 国保だけに適用する給与・事業所得の特例。損失の繰越は組み替え後の所得に適用する。
+  function kokuhoIncome(input, adjustment, ordinary) {
+    var a = adjustment || {};
+    if (ordinary && !a.jobLoss && !a.received && !a.paid) return ordinary;
+    var income = Object.assign({}, input.income, {
+      salary: Math.max(0, pos(input.income.salary) - pos(a.received)),
+      business: pos(input.income.business) + pos(a.paid)
+    });
+    return calcIncome(Object.assign({}, input, { income: income }), D.RESIDENT_TAX[input.residentYear], 'resident', a.jobLoss);
+  }
+
   function calcKokuho(input, inc) {
     var K = D.KOKUHO, k = input.kokuho;
     var steps = [];
@@ -722,8 +734,11 @@
     var useSelf = k.includeSelf !== false;
     var self = 0, pensionCut = 0;
     if (useSelf) {
+      var ordinary = inc;
+      inc = kokuhoIncome(input, k.selfAdjustment, inc);
       var base = inc.souShotokuTou - inc.retirementIncome;
-      steps.push({ label: '本人の総所得金額等（繰越控除後）', amount: inc.souShotokuTou });
+      steps.push({ label: '本人の総所得金額等（繰越控除後）', amount: ordinary.souShotokuTou });
+      if (inc !== ordinary) steps.push({ label: '国保の給与・専従者特例による所得の増減', amount: inc.souShotokuTou - ordinary.souShotokuTou });
       if (inc.retirementIncome > 0) steps.push({ label: '− 退職所得（軽減判定には含めない）', amount: -inc.retirementIncome });
       if (input.income.pensionAge65 && inc.pensionIncome > 0) {
         pensionCut = Math.min(K.pensionDeduct65, inc.pensionIncome);
@@ -755,10 +770,11 @@
     var t7 = K.base + addend;
     var t5 = K.base + K.per5 * members + addend;
     var t2 = K.base + K.per2 * members + addend;
-    var level = pos(k.insured) === 0 ? null : judge <= t7 ? 7 : judge <= t5 ? 5 : judge <= t2 ? 2 : 0;
+    var pendingReason = pos(k.insured) > 0 ? k.pendingReason : null;
+    var level = pos(k.insured) === 0 || pendingReason ? null : judge <= t7 ? 7 : judge <= t5 ? 5 : judge <= t2 ? 2 : 0;
 
     return { selfJudgeIncome: self, judgeIncome: judge, steps: steps, addBack: addBack,
-      members: members, salaryEarners: kyuyoCount, addend: addend,
+      members: members, pendingReason: pendingReason, salaryEarners: kyuyoCount, addend: addend,
       t7: t7, t5: t5, t2: t2, level: level, limits: K.limits };
   }
 
@@ -774,7 +790,7 @@
     retirementIncome: retirementIncome, calcIncome: calcIncome,
     calcIncomeTax: calcIncomeTax, calcResidentTax: calcResidentTax,
     calcJasso: calcJasso, judgeKubun: judgeKubun,
-    calcKokuho: calcKokuho, personJudgeIncome: personJudgeIncome, calcAll: calcAll
+    calcKokuho: calcKokuho, kokuhoIncome: kokuhoIncome, personJudgeIncome: personJudgeIncome, calcAll: calcAll
   };
   root.TaxCalc = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
