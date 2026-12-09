@@ -19,7 +19,7 @@ const PORT = 9333;
 const PROFILE = path.join(ROOT, 'test', '.chrome-profile').replace(/\\/g, '/');
 const SHOT = path.join(ROOT, 'test', 'shots').replace(/\\/g, '/');
 fs.mkdirSync(SHOT, { recursive: true });
-const pageUrl = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
+const pageUrl = process.env.TEST_PAGE_URL || 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
 
 const chrome = spawn(CHROME, [
   '--headless=new', '--disable-gpu', '--no-sandbox',
@@ -1566,6 +1566,71 @@ const check = (label, cond, detail) => {
   }
   await send('Page.navigate', { url: pageUrl }); await waitReady();
 
+  console.log('\n=== 所得年・家族構成・奨学金の境界 ===');
+  {
+    const detailValue = label => ev(`TaxWizard.go(TaxWizard.LAST);
+      const row=[...document.querySelectorAll('#results tr')].find(r=>r.querySelector('th')?.textContent.includes(${JSON.stringify(label)}));
+      return row?.querySelector('td')?.textContent;`);
+    const taxes = () => ev(`TaxWizard.go(TaxWizard.LAST);return [...document.querySelectorAll('.persons tbody tr')].map(row=>[...row.querySelectorAll('td')].map(td=>td.textContent));`);
+    await ev(`set('year',2025);set('A_salary',0);set('B_salary',0);
+      const id=memberIds()[0]; if(document.querySelector('[data-detail]').checked) document.querySelector('[data-detail]').click();
+      set(id+'_age',20);set(id+'_support','none');set(id+'_salary',2000000);TaxWizard.go(TaxWizard.LAST);`);
+    let t = await taxes();
+    check('給与200万円の簡易入力学生を所得税・住民税・JASSO全てに反映', t[2].join('|') === '18,800円|91,500円|4,000円|86,500円|51,900円' &&
+      (await kpis()).includes('JASSO 支援区分=対象外'), t[2].join('|'));
+    await ev(`set(memberIds()[0]+'_separateHousehold',true);TaxWizard.go(TaxWizard.LAST);`);
+    check('別世帯の学生はAの住民税非課税世帯判定から外し、奨学金には合算', (await kpis()).includes('住民税非課税世帯=該当 /') && (await kpis()).includes('JASSO 支援区分=対象外'));
+    await ev(`set(memberIds()[0]+'_separateHousehold',false);set('j_manualA',100);set('j_manualS',0);set('j_founder','私立');set('j_home',0);`);
+    check('私立大学・自宅の第Ⅱ区分は月25,600円、授業料年466,700円', await detailValue('あなたの区分での給付') === '25,600円' && await detailValue('あなたの区分での授業料') === '466,700円');
+    await ev(`set('j_specialHome',true);`);
+    check('自宅の特例月額も第Ⅱ区分は28,400円', await detailValue('あなたの区分での給付') === '28,400円');
+    await ev(`set('j_manualA',51300);set('j_riko',true);`);
+    check('私立理工農系のみの第Ⅳ区分は給付0円、私立大学の授業料233,400円', (await detailValue('あなたの区分での給付')).startsWith('0円') && await detailValue('あなたの区分での授業料') === '233,400円');
+    await ev(`set('j_tashi',true);set('j_manualA',154500);`);
+    check('多子世帯の154,500円は給付0円、授業料は70万円', (await detailValue('あなたの区分での給付')).startsWith('0円') && (await detailValue('あなたの区分での授業料')).startsWith('700,000円'));
+    await ev(`set('j_manualA','');set('j_manualS','');set('j_student','none');TaxWizard.go(TaxWizard.LAST);`);
+    check('学生未登録で基準額が空欄なら判定保留', (await kpis()).includes('JASSO 支援区分=判定保留'));
+    await ev(`set('j_manualS',0);TaxWizard.go(TaxWizard.LAST);`);
+    check('未登録でも明示した0円なら判定する', (await kpis()).includes('第Ⅰ区分'));
+    await ev(`const id=memberIds()[0];set(id+'_age',17);`);
+    check('給与200万円の17歳は住民税非課税', (await taxes())[2][1] === '非課税');
+    await ev(`set(memberIds()[0]+'_januaryBirthday',true);`);
+    check('同じ給与でも翌年1月1日に18歳の人は住民税の対象', (await taxes())[2][1] === '91,500円');
+    await ev(`const id=memberIds()[0];set(id+'_rel','parent');set(id+'_age',70);set(id+'_support','A');set(id+'_salary',950000);set(id+'_pension',1420000);set('A_salary',5000000);`);
+    t = await taxes();
+    check('給与・年金併給の同居親の所得52万円でAの扶養控除を適用', t[0][0] === '98,000円' && t[0][1] === '237,500円', t[0].join('|'));
+    await ev(`const id=memberIds()[0];set(id+'_rel','child');set(id+'_age',18);set(id+'_pension',0);set(id+'_salary',0);set('j_student',id);
+      set('j_manualS','');set('j_manualA','');set('A_salary',9000000);set('B_salary',9000000);TaxWizard.go(TaxWizard.LAST);`);
+    check('共働きの給与900万円は両親とも5万円の所得金額調整控除', await ev(`return [...document.querySelectorAll('#results tr')].filter(row=>row.querySelector('th')?.textContent.includes('所得金額調整控除（子ども') && row.querySelector('td')?.textContent === '− 50,000円').length === 2;`));
+    const amount = s => Number(s.replace(/[^0-9]/g,''));
+    let parentGrant = amount((await taxes())[0][4]);
+    await ev(`set('j_earlyHolder','A');`);
+    check('早生まれの一般扶養は生計維持者1人の基準額から7,200円控除', parentGrant - amount((await taxes())[0][4]) === 7200);
+    await ev(`set('j_earlyHolder','');set(memberIds()[0]+'_salary',1500000);`);
+    parentGrant = amount((await taxes())[0][4]);
+    await ev(`set('j_earlyHolder','A');`);
+    check('早生まれで所得85万円は生計同一の親から27,000円控除', parentGrant - amount((await taxes())[0][4]) === 27000);
+    const loan = await detailValue('多子控除等を差し引く前の額');
+    await ev(`set('j_manualA',0);`);
+    check('給付基準額を上書きしても第一種の参考額を維持', loan === await detailValue('多子控除等を差し引く前の額'));
+    await ev(`clearMembers();set('A_salary',1800000);set('B_salary',1800000);set('spouseClaimant','A');`);
+    const first = await taxes();
+    await ev(`set('spouseClaimant','B');`);
+    const second = await taxes();
+    check('夫婦の配偶者特別控除は選んだ一方だけに反映', first[0][0] === second[1][0] && first[1][0] === second[0][0] && first[0][0] !== first[1][0], first.map(r=>r[0]).join(' / '));
+    await ev(`mode('single');pick('pref','愛知県');pick('city','春日井市');set('A_salary',1065000);`);
+    check('春日井市・給与106万5千円では両税とも非課税', (await taxes())[0][1] === '非課税');
+    await ev(`set('A_salary',1065001);`);
+    t = await taxes();
+    check('春日井市・1円超では住民税非課税世帯で森林環境税のみ年1,000円', t[0][1] === '1,000円' && t[0][2] === '非課税' && (await kpis()).includes('住民税非課税世帯=該当 /'), t[0].join('|'));
+    for (const [year, limit] of [[2025,1600000],[2026,1780000]]) {
+      await ev(`set('year',${year});set('A_salary',${limit});`);
+      const zero=(await taxes())[0][0];
+      await ev(`set('A_salary',${limit+2000});`);
+      check(year+'年分の給与のみの所得税境界', zero === '課税なし' && (await taxes())[0][0] === '100円');
+    }
+  }
+  await send('Page.navigate', { url: pageUrl }); await waitReady();
   console.log('\n=== 印刷（PDF出力） ===');
   await ev(`mode('student'); set('A_salary','5000000'); set('A_social','750000');
     TaxWizard.go(TaxWizard.LAST); return 1;`);

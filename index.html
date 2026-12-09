@@ -228,7 +228,7 @@
     <p class="hint">
       つまり<b>いま給与から引かれている住民税は「去年の所得」で決まったもの</b>です。
       今年の収入を入れて出るのは、<b>来年から納める住民税</b>になります。
-      国民健康保険料とJASSOの支援区分も同じずれ方をします。
+      JASSOは申込時期によって参照年度が異なります。2026年度の秋採用・適格認定は原則2025年所得、2026年度の春採用は原則2024年所得（このシミュレーターの対象外）です。
     </p>
   </div></details>
   <details class="sub">
@@ -245,6 +245,8 @@
         </select>
         <small id="kyuchiNote" class="hint"></small>
       </label>
+      <label class="field"><span>均等割の非課税基準・1人あたり（円）</span><input type="text" class="money" inputmode="numeric" id="kinPerPerson" data-optional="1" placeholder="自治体・級地の既定値"></label>
+      <label class="field"><span>扶養親族等がいる場合の加算（円）</span><input type="text" class="money" inputmode="numeric" id="kinAddition" data-optional="1" placeholder="一律10万円を除く額"></label>
       <label class="field"><span>市町村民税 均等割（円）</span>
         <input type="text" class="money" inputmode="numeric" autocomplete="off" id="cityKin"></label>
       <label class="field"><span>道府県民税 均等割（円）</span>
@@ -280,6 +282,9 @@
     <button type="button" class="ghost small" data-add="parent">＋ 親（祖父母）を追加</button>
     <button type="button" class="ghost small" data-add="other">＋ その他の親族を追加</button>
   </div>
+  <label class="field" id="spouseClaimField" hidden><span>配偶者特別控除を申告する方</span>
+    <select id="spouseClaimant"><option value="A">A</option><option value="B">B</option><option value="none">どちらも申告しない</option></select>
+    <small class="hint">両方が所得要件に該当しています。初期設定はAです。実際に申告する方を選んでください。</small></label>
   <div id="rosterSummary"></div>
 </section>
 
@@ -444,7 +449,7 @@
 <section class="card step" id="step8">
   <h2><span class="stepno">8</span>JASSO（日本学生支援機構）奨学金</h2>
   <p class="hint">
-    収入基準<strong>以外</strong>の要件（学力・在学・国籍／在留資格・資産基準など）はすべて満たしている前提で判定します。
+    通学課程（高専は4年次以上）を対象に試算します。収入基準<strong>以外</strong>の要件（学力・在学・国籍／在留資格・資産基準など）はすべて満たしている前提で判定します。
   </p>
   <div class="grid rows">
     <label class="field">
@@ -464,22 +469,26 @@
       <small class="hint">
         給付奨学金の収入基準は、<b>学生本人と生計維持者の支給額算定基準額の合計</b>で判定します。
         本人の分も計算に入れるため、「家族構成」のページに登録した人から選んでください。
-        本人の税額を計算するには、「家族構成」のページでその人の「この人の税金も詳しく計算する」をONにしてください。
+        簡易入力の給与・年金・その他所得も反映します。所得控除や分離課税を入力するときは「詳しく計算する」を選んでください。
       </small>
     </label>
+    <label class="field" id="j_earlyField" hidden><span>早生まれの調整を受ける生計維持者（令和8年度住民税）</span>
+      <select id="j_earlyHolder"><option value="">該当なし</option><option value="A">生計維持者A</option><option value="B">生計維持者B</option></select>
+      <small class="hint">2007年1月2日～4月1日生まれで、JASSOの一般扶養または生計同一の要件に該当する場合に選びます。対象者が2人で控除先が決まらないときは、原則として調整前の基準額が高い方です。直接入力した給付の基準額は調整済みとして扱います。</small></label>
     <label class="field"><span>学校の種別</span>
       <select id="j_school"><option>大学</option><option>短期大学</option><option>専門学校</option><option>高等専門学校</option></select></label>
     <label class="field"><span>設置者</span>
       <select id="j_founder"><option>国公立</option><option>私立</option></select></label>
     <label class="field"><span>通学形態</span>
       <select id="j_home"><option value="0">自宅から通学</option><option value="1">自宅外から通学</option></select></label>
-    <label class="field checkline"><input type="checkbox" id="j_tashi"><span>多子世帯（生計維持者が扶養する子が3人以上）</span>
+    <label class="field checkline"><input type="checkbox" id="j_tashi"><span>JASSOの多子世帯に該当（学生本人を含む対象の子が3人以上）</span>
       <small class="hint" id="j_tashiNote"></small></label>
+    <label class="field checkline" id="j_specialHomeField"><input type="checkbox" id="j_specialHome"><span>生活保護を受ける生計維持者と同居、または社会的養護を受けて児童養護施設等から通学する</span></label>
     <label class="field checkline"><input type="checkbox" id="j_riko"><span>私立の理工農系学部に在学（第Ⅳ区分の対象）</span>
       <small class="hint" id="j_rikoNote"></small></label>
     <details class="fold notefold"><summary>支給額算定基準額を直接入力する（課税証明書から計算済みの場合）</summary>
       <p class="hint">課税証明書の数値から自分で計算済みの人だけ入力してください。空欄の人は、その人の入力から自動で計算します。
-        入力した額は100円未満を切り捨てて、そのまま合計に使います。</p>
+        入力した額は100円未満を切り捨てて、そのまま合計に使います。早生まれの自動調整は令和8年度住民税を使う場合に対応しています。他年度はJASSOの確認シートで調整した額を入力してください。</p>
       <label class="field">
         <span>生計維持者Aの支給額算定基準額（円）</span>
         <input type="text" class="money" inputmode="numeric" autocomplete="off" id="j_manualA" data-optional="1"
@@ -495,7 +504,7 @@
         <span>学生本人の支給額算定基準額（円）</span>
         <input type="text" class="money" inputmode="numeric" autocomplete="off" id="j_manualS" data-optional="1"
                placeholder="空欄なら学生本人の入力から自動計算">
-        <small class="hint">上の「奨学金を申し込む学生本人」を選んだときに使います。</small>
+        <small class="hint">学生本人を家族構成に登録していない場合にも使えます。</small>
       </label>
     </details>
   </div>
@@ -569,11 +578,11 @@
           <td>大きい。級地区分で非課税ラインが変わり、超過課税の額も異なる</td>
           <td>非課税ラインは全国共通。税率は一部自治体のみ異なる（名古屋市7.7％、豊岡市6.1％など）</td></tr>
         <tr><th>森林環境税との関係</th>
-          <td>均等割と併せて徴収され、<strong>均等割が非課税なら森林環境税も非課税</strong></td>
+          <td>均等割と併せて徴収されます。自治体によっては<strong>森林環境税だけが年1,000円かかる</strong>場合があります。</td>
           <td>関係しない</td></tr>
         <tr class="hl"><th>奨学金・給付との関係</th>
           <td>「住民税非課税世帯」向けの給付金などはこちらで判定されることが多い</td>
-          <td class="good"><strong>JASSO給付奨学金・授業料等減免はこちらで決まる。</strong><br>所得割が非課税なら支給額算定基準額は0円＝必ず第Ⅰ区分</td></tr>
+          <td class="good"><strong>JASSO給付奨学金・授業料等減免はこちらで決まる。</strong><br>所得割が非課税の人の基準額は0円。学生本人と生計維持者の合計で区分を決めます。</td></tr>
       </tbody>
     </table>
     </div>
@@ -707,7 +716,7 @@
     <table class="compare">
       <thead><tr><th>支援区分</th><th>支給額算定基準額</th><th>給付奨学金・授業料等減免</th><th>備考</th></tr></thead>
       <tbody>
-        <tr><th>第Ⅰ区分</th><td>100円未満（0〜99円）</td><td>満額（10分の10）</td><td class="good">市町村民税<strong>所得割が非課税</strong>なら必ずこの区分</td></tr>
+        <tr><th>第Ⅰ区分</th><td>100円未満（0〜99円）</td><td>満額（10分の10）</td><td class="good">学生本人と生計維持者全員の基準額の合計で判定</td></tr>
         <tr><th>第Ⅱ区分</th><td>100円以上 25,600円未満</td><td>3分の2</td><td></td></tr>
         <tr><th>第Ⅲ区分</th><td>25,600円以上 51,300円未満</td><td>3分の1</td><td></td></tr>
         <tr><th>第Ⅳ区分<br><span class="muted">多子世帯</span></th><td>51,300円以上 154,500円未満</td>
@@ -726,7 +735,7 @@
         市町村民税の所得割が<strong>非課税限度額以下で非課税</strong>であれば課税標準額は0円になり、
         支給額算定基準額も<strong>0円</strong>になります。
         0円は「100円未満」なので<strong>自動的に第Ⅰ区分</strong>となり、給付奨学金も授業料等減免も<strong>満額</strong>が受けられます。
-        均等割だけが課税されていて所得割が非課税、というケースも第Ⅰ区分です。
+        均等割だけが課税されている人も、その人の基準額は0円です。学生本人と生計維持者全員の合計で区分を判定します。
       </p>
       <div class="warn">
         <b>ただし「所得割額が0円」＝「基準額0円」ではありません。</b>

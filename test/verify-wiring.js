@@ -48,7 +48,6 @@ const SETUP = {
   A_coCasualtyLoss: { A_business: 3000000 },
   /* 所得の条件がある控除は、条件を満たす低い所得に置き換えてから見る */
   A_student: { A_salary: 1000000 },
-  A_minor: { A_salary: 1000000 },
   A_widow: { A_salary: 1000000 },
   A_singleParent: { A_salary: 1000000 },
   A_welfare: { A_salary: 1000000 }
@@ -114,6 +113,7 @@ const H = `const s=(id,v)=>{const e=document.getElementById(id); if(!e) return f
     await sleep(100);
   }
 
+  await ev(`document.querySelector('input[name="mode"][value="single"]').click(); document.querySelector('[data-add="child"]').click();`);
   const list = JSON.parse(await ev(`
     const out=[];
     document.querySelectorAll('#formA input, #formA select').forEach(function(e){

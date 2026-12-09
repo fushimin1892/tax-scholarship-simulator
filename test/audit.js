@@ -283,7 +283,7 @@ function checkInvariants(inp, tag) {
   ok('住民税合計＝所得割＋均等割', rt.total === rt.shotokuTotal + rt.kintouTotal, tag);
 
   // 非課税なら税額は必ず0
-  ok('均等割が非課税なら均等割額は0', !rt.kintouExempt || rt.kintouTotal === 0, tag);
+  ok('均等割が非課税なら均等割額は0', !rt.kintouExempt || rt.cityKin + rt.prefKin === 0, tag);
   ok('所得割が非課税なら所得割額は0', !rt.shotokuExempt || rt.shotokuTotal === 0, tag);
   // 所得割が非課税 → 支給額算定基準額は0 → 第Ⅰ区分
   ok('所得割が非課税なら支給額算定基準額は0', !rt.shotokuExempt || j.kijun === 0, tag + ' → ' + j.kijun);

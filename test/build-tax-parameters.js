@@ -112,6 +112,7 @@ const J = {
     hikazeiLimits: {
       source: src(14),
       note: '均等割＝級地別の額×判定人数＋10万円＋（扶養等がいれば加算）。所得割は全国共通',
+      municipalKintouOverrides: D.HIKAZEI.localKintou,
       kintouByKyuchi: Object.keys(D.HIKAZEI.kintou).reduce((a, k) => {
         a[k] = { perPerson: D.HIKAZEI.kintou[k][0], addition: D.HIKAZEI.kintou[k][1] }; return a;
       }, {}),
@@ -215,6 +216,7 @@ const J = {
     tashiSetai: { incomeLimit: null,
       note: '多子世帯（扶養する子3人以上）は所得制限なく授業料等減免の対象。' +
         '給付奨学金は支援区分に応じた額のため、基準額154,500円以上では0円になる', source: src(31) },
+    specialHomeMonthlyGrant: { value: D.JASSO.specialHome, source: src(30) },
     monthlyGrant: { value: D.JASSO.monthly, source: src(30) },
     tuitionReduction: { value: D.JASSO.genmen, source: src(33) },
     assetLimit: { value: D.JASSO.asset, scope: '本人と生計維持者の資産額の合計（生計維持者の人数によらない）', source: src(28) },

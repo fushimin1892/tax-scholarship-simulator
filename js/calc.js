@@ -127,7 +127,7 @@
 
     // 所得金額調整控除（子ども・特別障害者等を有する者等）※1円未満は切上げ
     var adj1 = 0;
-    if (salaryRev > 8500000 && (f.under23Dependent || f.selfDisability === 'special' || f.specialDisabilityFamily)) {
+    if (salaryRev > 8500000 && (f.salaryFamilyAdjustment || f.under23Dependent || f.selfDisability === 'special' || f.specialDisabilityFamily)) {
       adj1 = Math.ceil((Math.min(salaryRev, 10000000) - 8500000) * 0.1);
     }
     var salary1 = Math.max(0, salary - adj1);
@@ -327,7 +327,7 @@
       if (spouseInc <= p.dependentLimit) {
         var tbl = f.spouseOld ? D.SPOUSE_DEDUCTION.old : D.SPOUSE_DEDUCTION.normal;
         push(f.spouseOld ? '配偶者控除（老人）' : '配偶者控除', tbl[tier][idx]);
-      } else if (spouseInc <= p.spouseSpecialUpper) {
+      } else if (!f.skipSpouseSpecial && spouseInc <= p.spouseSpecialUpper) {
         var st = mode === 'income' ? D.SPOUSE_SPECIAL.income : D.SPOUSE_SPECIAL.resident;
         for (var i = 0; i < st.length; i++) {
           if (spouseInc <= st[i][0]) { push('配偶者特別控除', st[i][1][tier]); break; }
@@ -504,7 +504,7 @@
     var headcount = 1 + spouseCounted + depCount;
     var hasDependents = headcount >= 2;
 
-    var H = D.HIKAZEI, kyuchi = r.kyuchi || 1, kin = H.kintou[kyuchi];
+    var H = D.HIKAZEI, kyuchi = r.kyuchi || 1, kin = r.kintouFactors || H.localKintou[r.city] || H.kintou[kyuchi];
     var kintouLimit = kin[0] * headcount + H.base + (hasDependents ? kin[1] : 0);
     var shotokuLimit = H.shotoku[0] * headcount + H.base + (hasDependents ? H.shotoku[1] : 0);
     var kintouAll = {};
@@ -618,12 +618,12 @@
 
     var cityKin = kintouExempt ? 0 : r.cityKin;
     var prefKin = kintouExempt ? 0 : r.prefKin;
-    var forestTax = kintouExempt ? 0 : D.KINTOWARI.forest;
+    var forestTax = welfare || specialExempt || inc.gokei <= kintouAll[kyuchi] ? 0 : D.KINTOWARI.forest;
 
     return {
       params: p, income: inc, deduction: ded, allocation: al, jinteki: jinteki,
       headcount: headcount, hasDependents: hasDependents,
-      kintouLimit: kintouLimit, shotokuLimit: shotokuLimit, kintouAll: kintouAll,
+      kintouFactors: kin, kintouLimit: kintouLimit, shotokuLimit: shotokuLimit, kintouAll: kintouAll,
       kintouExempt: kintouExempt, shotokuExempt: shotokuExempt,
       specialExempt: specialExempt, welfare: welfare,
       taxableSougou: tSougou, taxableForest: tForest, taxableSep: sepTaxable,

@@ -152,6 +152,7 @@ details.guide > *:last-child { padding-bottom: 16px; }
 
 /* ---------- 入力欄はスマホ基準（2026年11月）----------
  * どの画面幅でもスマホと同じく、ラベルの下に入力欄を積む（以前の「広い画面ではラベル左・入力右」はやめた）。 */
+.field[hidden] { display: none; }
 .field { display: flex; flex-direction: column; gap: 5px; font-size: .87rem; min-width: 0; }
 .field > span { font-weight: 700; color: var(--ink-2); line-height: 1.5; }
 input[type="number"], input[type="text"], select {

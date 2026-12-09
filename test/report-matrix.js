@@ -57,7 +57,7 @@ const dedOf = (inp, name, mode) => {
 w('# 総当たり検証の結果一覧');
 w('');
 w('**対象**：住民税・所得税・国民健康保険・JASSO奨学金 判定シミュレーター  ');
-w('**生成日**：' + new Date().toLocaleDateString('ja-JP') + '  ');
+w('**生成日**：' + new Date().toLocaleDateString('ja-JP') + '<br>');
 w('**生成方法**：`node test/report-matrix.js`（税制データを直せば作り直せます）');
 w('');
 w('> **この文書について（読む前に）**');

@@ -141,7 +141,6 @@
       ['student', '勤労学生（働きながら学校に通っている）', ['_student']],
       ['singleParent', 'ひとり親', ['_singleParent']],
       ['widow', '寡婦（夫と死別・離別した女性）', ['_widow']],
-      ['minor', '未成年', ['_minor']],
       ['welfare', '生活保護の生活扶助を受けている', ['_welfare']]
     ]
   };
@@ -155,7 +154,6 @@
     var married = !m && !!meta[p] && mode() !== 'single' && meta.B.enabled;
     if (it[0] === 'widow') return !married && rel !== 'father' && rel !== 'child';
     if (it[0] === 'singleParent') return !married;
-    if (it[0] === 'minor') return age === undefined || age < 18;
     // 「学生本人が使う」の生計維持者は学生の親なので、勤労学生はまず当てはまらない
     if (it[0] === 'student') return !(mode() === 'student' && !m && !!meta[p]);
     return true;
@@ -289,12 +287,11 @@
     '<fieldset class="group g3"><legend>③ 本人の状況</legend>' + chipsHtml(p, 'g3') +
     '<div class="grid rows">' +
       cb(p + '_student', '勤労学生控除を受ける', '働きながら学校に通っている場合') +
-      cb(p + '_widow', '寡婦控除を受ける', '夫と死別・離別して再婚していない女性') +
+      cb(p + '_widow', '寡婦控除を受ける', '夫と離婚した方は扶養親族が必要です。死別・夫の生死が明らかでない場合を含み、事実婚の方は対象外です') +
       sel(p + '_singleParent', 'ひとり親控除（この人が母か父かを選ぶ）',
         [['none', '受けない'], ['mother', '受ける ─ この人は母親'], ['father', '受ける ─ この人は父親']],
         '生計を一にする子がいて、事実婚でない場合に受けられます。控除額は母・父とも同じ（所得税35万円／住民税30万円）ですが、' +
         '住民税の調整控除に使う人的控除の差が母5万円・父1万円と異なるため、どちらかを選んでください。') +
-      cb(p + '_minor', '未成年者である', '合計所得135万円以下なら住民税は非課税') +
       cb(p + '_welfare', '生活保護法の生活扶助を受けている', '住民税が非課税になるのは生活扶助を受けている人だけです。医療扶助・住宅扶助などだけを受けている場合は当たりません。') +
     '</div></fieldset>',
 
@@ -338,8 +335,16 @@
   /* ============================================================
    * 2. STEP 3 世帯にいる人
    * ==========================================================*/
-  var REL = { spouse: '配偶者', child: '子', parent: '父母・祖父母', other: 'その他の親族' };
+  var REL = { child: '子', parent: '父母・祖父母', other: 'その他の親族' };
 
+  function januaryBirthdayField(id, person) {
+    return '<label class="field checkline" id="' + id + '_birthdayField" hidden><input type="checkbox" id="' + id +
+      '_januaryBirthday"' + (person.januaryBirthday ? ' checked' : '') + '><span>1月2日生まれで、翌年1月1日時点では満18歳</span></label>';
+  }
+  function separateHouseholdField(id, person) {
+    return '<label class="field checkline"><input type="checkbox" id="' + id + '_separateHousehold"' +
+      (person.separateHousehold ? ' checked' : '') + '><span>住民票上はAと別世帯（住民税非課税世帯の判定から除く）</span></label>';
+  }
   function fixedRow(who) {
     var isB = who === 'B';
     var label = isB ? labelB() : labelA();
@@ -361,6 +366,8 @@
       '<span class="ctext"><span class="lbl">この人が国民健康保険の被保険者</span>' +
       KOKUHO_HINT +
       '<small class="lockmsg" id="' + who + '_kokuho_lock"></small></span></label>' +
+      (isB ? separateHouseholdField(who, meta[who]) : '') +
+      januaryBirthdayField(who, meta[who]) +
       '</div><div class="mnote" id="' + who + '_note"></div></div>';
   }
 
@@ -391,6 +398,8 @@
       '<span class="ctext"><span class="lbl">この人が国民健康保険の被保険者</span>' +
       KOKUHO_HINT +
       '<small class="lockmsg" id="' + id + '_kokuho_lock"></small></span></label>' +
+      separateHouseholdField(id, m) +
+      januaryBirthdayField(id, m) +
       '</div>' +
       (m.addedAsHead ? '<label class="field checkline"><input type="checkbox" id="' + id + '_headZero"' +
         (m.headZero ? ' checked' : '') + '><span>世帯主の前年所得が0円であることを確認した</span></label>' : '') +
@@ -398,7 +407,7 @@
       '<span>この人の税金も詳しく計算する' +
       '<small class="hint">オンにすると、このあとの「所得」「所得控除」などのページに、この人の番が出ます' +
       '（アルバイト代・株の譲渡益・社会保険料控除・勤労学生控除などを入力できます）。' +
-      'オフのときは、上の給与・年金・その他の所得だけで扶養を判定します。' +
+      'オフのときは、上の給与・年金・その他の所得から税額と扶養・奨学金を試算します。' +
       '学生本人として使うときは、最初の子は<b>はじめからオン</b>になっています（奨学金の判定に本人の分が要るため）。' +
       '「分離課税」などのページで「誰ですか」にこの人を選んだときも、自動でオンになります。</small></span></label>' +
       '<div class="mnote" id="' + id + '_note"></div></div>';
@@ -465,6 +474,15 @@
       }
       if ($(w + '_rel')) meta[w].rel = val(w + '_rel');
     });
+    ['A', 'B'].concat(roster.map(function (m) { return 'm' + m.id; })).forEach(function (id) {
+      var field = $(id + '_birthdayField');
+      if (!field) return;
+      var person = meta[id] || memberByPrefix('md' + id.slice(1));
+      field.hidden = person.age !== 17;
+      person.separateHousehold = chk(id + '_separateHousehold');
+      person.januaryBirthday = person.age === 17 && chk(id + '_januaryBirthday');
+      $(id + '_januaryBirthday').checked = person.januaryBirthday;
+    });
     meta.B.enabled = mode() !== 'single' && meta.B.wanted;
   }
 
@@ -481,20 +499,11 @@
     return m ? m : { age: 0, disability: 'none', kokuho: false };
   }
   function memberIncome(m, p) {
-    if (m.detail && $(memberPrefix(m) + '_salary')) {
-      return C.calcIncome(readPerson(memberPrefix(m), Number(val('year')), true), p, 'income').gokei;
-    }
-    var sal = Math.max(0, m.salary - C.salaryDeduction(m.salary, p));
-    var pen = Math.max(0, m.pension - C.pensionDeduction(m.pension, m.age >= 65, sal + m.other));
-    return sal + pen + m.other;
+    var input = readPerson(memberPrefix(m), Number(val('year')), true);
+    return C.calcIncome(input, p, 'income').gokei;
   }
   function kokuhoPersonInput(id, year) {
-    if (id === 'A' || id === 'B') return readPerson(id, year);
-    var m = roster.find(function (member) { return 'm' + member.id === id; });
-    if (m.detail) return readPerson(memberPrefix(m), year, true);
-    return { residentYear: year + 1,
-      income: { salary: m.salary, pension: m.pension, pensionAge65: m.age >= 65, otherIncome: m.other },
-      family: { selfDisability: m.disability } };
+    return readPerson(meta[id] ? id : 'md' + id.slice(1), year, !meta[id]);
   }
 
   /* ---------- 扶養の区分を判定 ---------- */
@@ -546,6 +555,10 @@
       f.hasSpouse = true;
       f.spouseIncome = personGokei(other, p);
       f.spouseOld = meta[other].age >= 70;
+      if (f.spouseIncome > p.dependentLimit && f.spouseIncome <= p.spouseSpecialUpper) {
+        var own = personGokei(who, p);
+        f.skipSpouseSpecial = own > p.dependentLimit && own <= p.spouseSpecialUpper && val('spouseClaimant') !== who;
+      }
       if (f.spouseIncome <= p.dependentLimit) {
         var sd = meta[other].disability;
         if (sd === 'normal') f.disNormal++;
@@ -553,6 +566,10 @@
       }
     }
     roster.forEach(function (m) {
+      if ((m.support === who || meta.B.enabled && m.support !== 'none') &&
+          (m.age < 23 || m.disability === 'special') && memberIncome(m, p) <= p.dependentLimit) {
+        f.salaryFamilyAdjustment = true;
+      }
       if (m.support !== who) return;
       var c = classify(m, p);
       if (c.kind === 'tokutei') { f.tokuteiList.push(c.income); return; }
@@ -750,12 +767,13 @@
       var hasChild = roster.some(function (m) {
         return m.support === w && memberIncome(m, p) <= p.dependentLimit && m.age < 100 && (m.rel === 'child');
       });
-      lock(w + '_singleParent', has500 && hasChild,
-        !has500 ? '合計所得金額が ' + yen(g) + ' で、要件の500万円以下を超えています'
+      var married = !!meta[w] && meta.B.enabled;
+      lock(w + '_singleParent', !married && has500 && hasChild,
+        married ? '配偶者がいる設定です' : !has500 ? '合計所得金額が ' + yen(g) + ' で、要件の500万円以下を超えています'
           : '「家族構成」のページに「生計を一にする子」（' + esc(labelForWho(w)) + 'の扶養に入れる子）が登録されていません');
-      var widowOk = has500 && val(w + '_singleParent') === 'none';
+      var widowOk = itemAllowed(w, ['widow']) && has500 && val(w + '_singleParent') === 'none';
       lock(w + '_widow', widowOk,
-        !has500 ? '合計所得金額が ' + yen(g) + ' で、要件の500万円以下を超えています'
+        !itemAllowed(w, ['widow']) ? '家族構成の条件に該当しません' : !has500 ? '合計所得金額が ' + yen(g) + ' で、要件の500万円以下を超えています'
           : 'ひとり親控除を選んでいるため併用できません');
       // 配偶者控除の注意
       var note = $(w + '_incomeNote');
@@ -818,11 +836,17 @@
     renderDetailForms();
     var p = params();
 
+    var mutualSpecial = mode() !== 'single' && meta.B.enabled && ['A', 'B'].every(function (w) {
+      var income = personGokei(w, p);
+      return income > p.dependentLimit && income <= p.spouseSpecialUpper;
+    });
+    $('spouseClaimField').hidden = !mutualSpecial;
+    ['A', 'B'].forEach(function (w, i) { $('spouseClaimant').options[i].textContent = labelForWho(w); });
     // A / B の表示
     $('titleA').textContent = labelA() + 'の収入と控除';
     $('titleB').textContent = labelB() + 'の収入と控除';
     $('leadA').innerHTML = mode() === 'student'
-      ? '奨学金の支援区分は<b>学生本人ではなく生計維持者（原則として父母）</b>の住民税で決まります。まずお父さん（いない場合はお母さん）の情報を入力してください。'
+      ? '奨学金の支援区分は<b>学生本人と生計維持者（原則として父母）</b>の住民税で決まります。まずお父さん（いない場合はお母さん）の情報を入力してください。'
       : mode() === 'couple' ? 'あなた自身の収入と控除を入力してください。' : 'あなたの収入と控除を入力してください。';
     $('leadB').innerHTML = mode() === 'student'
       ? 'お母さんの収入と控除を入力してください。収入がない場合も0円のままで結構です（配偶者控除の判定に使います）。'
@@ -904,14 +928,14 @@
         var curS = stuSel.value || '';
         stuSel.innerHTML = roster.map(function (m) {
           return '<option value="m' + m.id + '">' + esc(memberTitle(m)) +
-            (m.detail ? '' : '（税額は未計算：0円として扱います）') + '</option>';
-        }).join('') + '<option value="none">該当なし（生計維持者だけで判定する）</option>';
-        /* 既定は「詳しく計算する」子。いなければ最初の世帯員。
+            (m.detail ? '' : '（家族構成の収入から試算）') + '</option>';
+        }).join('') + '<option value="none">未登録（本人の基準額を直接入力）</option>';
+        /* 既定は「詳しく計算する」子。子の登録がなければ未登録とする。
          * 利用者が自分で選ぶまでは既定を追従させる。
          * （世帯員がいない時点の「該当なし」を保持してしまうと、
          *   あとから子を登録しても本人分が合計に入らなくなる） */
         var def = roster.filter(function (m) { return m.detail && m.rel === 'child'; })[0]
-          || roster.filter(function (m) { return m.rel === 'child'; })[0] || roster[0];
+          || roster.filter(function (m) { return m.rel === 'child'; })[0];
         var keep = stuSel.dataset.touched === '1' &&
           [...stuSel.options].some(function (o) { return o.value === curS; });
         stuSel.value = keep ? curS : (def ? 'm' + def.id : 'none');
@@ -967,12 +991,20 @@
       refreshKokuhoLocks();
     }
 
+    var candidate = roster.find(function (m) { return 'm' + m.id === val('j_student'); });
+    var earlyField = $('j_earlyField');
+    earlyField.hidden = !(Number(val('year')) === 2025 && candidate && candidate.age === 18);
+    if (earlyField.hidden || earlyField.dataset.student !== val('j_student')) $('j_earlyHolder').value = '';
+    earlyField.dataset.student = val('j_student');
+    $('j_earlyHolder').options[2].disabled = !meta.B.enabled;
+    $('j_specialHomeField').hidden = val('j_home') !== '0';
+
     // 多子世帯の目安
-    var kids = roster.filter(function (m) { return m.rel === 'child' && m.support !== 'none'; }).length;
+    var kids = roster.filter(function (m) { return m.rel === 'child' && m.support !== 'none' && memberIncome(m, p) <= p.dependentLimit; }).length;
     if ($('j_tashiNote')) {
       $('j_tashiNote').innerHTML = kids >= 3
         ? '「家族構成」のページに扶養する子が <b>' + kids + '人</b> 登録されています。多子世帯に該当する可能性があります。'
-        : '「家族構成」のページに扶養する子は ' + kids + '人 登録されています（3人以上で該当）。';
+        : '「家族構成」のページに扶養する子は ' + kids + '人 登録されています。JASSOに別途申告した子や特定親族の取扱いも確認してください。';
     }
     // 私立理工農系の特例は私立だけ。国公立のときは選べないようにして、チェックも外す
     if ($('j_riko')) {
@@ -1088,9 +1120,14 @@
     $('cityRate').value = c && c.fixRate ? c.fixRate : (seirei ? 8 : 6);
     $('prefRate').value = Math.round((seirei ? (pref.rate - 2) : pref.rate) * 1000) / 1000;
 
-    var H = D.HIKAZEI.kintou[kyuchi];
-    $('kyuchiNote').innerHTML = '<b>' + esc(cityName) + ' は ' + kyuchi + '級地</b>と自動判定しました。' +
-      '均等割の非課税限度額は「' + man(H[0]) + ' × 人数 ＋ 10万円（扶養親族等がいる場合は＋' + man(H[1]) + '）」です。';
+    var H = D.HIKAZEI.localKintou[cityName] || D.HIKAZEI.kintou[kyuchi];
+    if ($('kinPerPerson').dataset.city !== pref.n + cityName) {
+      $('kinPerPerson').value = $('kinAddition').value = '';
+      $('kinPerPerson').dataset.city = pref.n + cityName;
+    }
+    $('kinPerPerson').placeholder = yen(H[0]);
+    $('kinAddition').placeholder = yen(H[1]);
+    $('kyuchiNote').textContent = cityName + 'の級地は' + kyuchi + '級地です。市の条例による均等割の基準が異なる場合は、1人あたりの額と加算額を変更できます。';
     /* 通知書に載るのは「上乗せ額」ではなく均等割の年額なので、内訳と年額の両方を出す。
      * 令和6年度創設の国税「森林環境税」（年額1,000円）と紛らわしいため、別物である旨も添える。 */
     var forestNote = '<br><span class="muted">※これとは別に国税の森林環境税' +
@@ -1107,6 +1144,10 @@
   /* ============================================================
    * 6. 入力の取得
    * ==========================================================*/
+  function regionKintouFactors() {
+    var base = D.HIKAZEI.localKintou[val('city')] || D.HIKAZEI.kintou[Number(val('kyuchi')) || 1];
+    return [val('kinPerPerson') ? num('kinPerPerson') : base[0], val('kinAddition') ? num('kinAddition') : base[1]];
+  }
   function readPerson(p, year, skipFamily) {
     var o = {
       incomeYear: year,
@@ -1114,7 +1155,7 @@
       region: {
         pref: D.PREFECTURES[Number(val('pref'))].n, city: val('city'), seirei: chk('seirei'),
         cityKin: num('cityKin'), prefKin: num('prefKin'),
-        cityRate: num('cityRate'), prefRate: num('prefRate'), kyuchi: Number(val('kyuchi'))
+        cityRate: num('cityRate'), prefRate: num('prefRate'), kyuchi: Number(val('kyuchi')), kintouFactors: regionKintouFactors()
       },
       income: {
         salary: num(p + '_salary'), pension: num(p + '_pension'),
@@ -1146,7 +1187,7 @@
         donationFurusato: num(p + '_donationFurusato'), donationOther: num(p + '_donationOther')
       },
       family: null,
-      flags: { minor: chk(p + '_minor'), welfare: chk(p + '_welfare') },
+      flags: { minor: personMeta(p).age < 18 && !personMeta(p).januaryBirthday, welfare: chk(p + '_welfare') },
       taxCredit: num(p + '_taxCredit'), residentCredit: num(p + '_residentCredit'),
       kokuho: {
         insured: num('k_insured'), tokutei: num('k_tokutei'),
@@ -1156,6 +1197,12 @@
         includeSelf: lastKokuho.includeSelf
       }
     };
+    var member = memberByPrefix(p);
+    if (member && !member.detail) {
+      o.income.salary = member.salary;
+      o.income.pension = member.pension;
+      o.income.otherIncome = member.other;
+    }
     o.family = skipFamily ? {
       hasSpouse: false, spouseIncome: 0, spouseOld: false,
       depUnder16: 0, dep16_18: 0, dep19_22: 0, dep23_69: 0, depOldOther: 0, depOldLiving: 0,
@@ -1191,7 +1238,7 @@
       '" style="width:' + w.toFixed(1) + '%"></div></div>' +
       '<div class="gauge-line" style="left:' + linePos.toFixed(1) + '%"></div>' +
       '<div class="gauge-label' + align + '" style="left:' + linePos.toFixed(1) + '%">非課税限度額 ' + yen(limit) + '</div></div>' +
-      '<div class="gauge-foot">' + (exempt
+      '<div class="gauge-foot">' + (exempt && amount > limit ? '通常の限度額を超えていますが、非課税の特例に該当します。' : exempt
         ? '限度額まであと <b>' + yen(limit - amount) + '</b> の余裕があります。'
         : '限度額を <b>' + yen(amount - limit) + '</b> 超えています。') + '</div></div>';
   }
@@ -1275,11 +1322,11 @@
     var h = '<div class="card"><h2>' + esc(title) + '：個人住民税（' + pr.label + '）' +
       (pr.provisional ? ' <span class="badge n">見込み</span>' : '') + '</h2>' +
       '<div class="kpis">' +
-      kpi('均等割', rt.kintouExempt ? '非課税' : yen(rt.kintouTotal),
-        rt.kintouExempt ? '森林環境税も課税されません' : '市町村' + yen(rt.cityKin) + '＋道府県' + yen(rt.prefKin) + '＋森林環境税' + yen(rt.forest),
+      kpi('均等割', rt.kintouExempt ? '非課税' : yen(rt.cityKin + rt.prefKin),
+        '市町村' + yen(rt.cityKin) + '＋道府県' + yen(rt.prefKin) + '＋森林環境税' + yen(rt.forest),
         rt.kintouExempt ? 'kin exempt' : 'kin') +
       kpi('所得割', rt.shotokuExempt ? '非課税' : yen(rt.shotokuTotal),
-        rt.shotokuExempt ? '奨学金は第Ⅰ区分に該当します' : '市町村' + yen(rt.cityShotoku) + '＋道府県' + yen(rt.prefShotoku),
+        rt.shotokuExempt ? 'この人の奨学金の支給額算定基準額は0円です' : '市町村' + yen(rt.cityShotoku) + '＋道府県' + yen(rt.prefShotoku),
         rt.shotokuExempt ? 'sho exempt' : 'sho') +
       kpi('住民税 合計（年額）', yen(rt.total), esc(reg.pref) + ' ' + esc(reg.city) + '（' + reg.kyuchi + '級地）', '') +
       '</div>';
@@ -1294,12 +1341,12 @@
       '<div class="grid two"><div>' + gauge('均等割の判定（合計所得金額）', inc.gokei, rt.kintouLimit, rt.kintouExempt) +
       '</div><div>' + gauge('所得割の判定（総所得金額等）', inc.souShotokuTou, rt.shotokuLimit, rt.shotokuExempt) + '</div></div>';
 
-    var K = D.HIKAZEI.kintou[reg.kyuchi];
+    var K = rt.kintouFactors;
     h += '<div class="tablewrap"><table class="compare"><thead><tr><th></th>' +
       '<th class="c1">均等割</th><th class="c2">所得割</th></tr></thead><tbody>' +
       '<tr><th>判定に使う所得</th><td>合計所得金額（繰越控除<b>前</b>）<br><b>' + yen(inc.gokei) + '</b></td>' +
       '<td>総所得金額等（繰越控除<b>後</b>）<br><b>' + yen(inc.souShotokuTou) + '</b></td></tr>' +
-      '<tr><th>計算式</th><td>' + man(K[0]) + ' × ' + rt.headcount + '人 ＋ 10万円' + (rt.hasDependents ? ' ＋ ' + man(K[1]) : '') +
+      '<tr><th>計算式</th><td>' + yen(K[0]) + ' × ' + rt.headcount + '人 ＋ 10万円' + (rt.hasDependents ? ' ＋ ' + yen(K[1]) : '') +
       '<br><span class="muted">（' + reg.kyuchi + '級地）</span></td>' +
       '<td>35万円 × ' + rt.headcount + '人 ＋ 10万円' + (rt.hasDependents ? ' ＋ 32万円' : '') +
       '<br><span class="muted">（全国共通）</span></td></tr>' +
@@ -1356,10 +1403,10 @@
         : '合計課税所得金額200万円超：人的控除差 −（合計課税所得金額 − 200万円）、最低5万円') +
       '）</span></th><td class="num">' + yen(rt.adjBase) + '</td></tr></table>' +
       '<table class="detail"><caption>均等割の計算</caption>' +
-      '<tr><th>市町村民税 均等割</th><td class="num">' + yen(reg.cityKin) + '</td></tr>' +
-      '<tr><th>道府県民税 均等割</th><td class="num">' + yen(reg.prefKin) + '</td></tr>' +
-      '<tr><th>森林環境税（国税）</th><td class="num">' + yen(D.KINTOWARI.forest) + '</td></tr>' +
-      '<tr class="sum"><th>合計' + (rt.kintouExempt ? '（非課税のため0円）' : '') + '</th><td class="num">' + yen(rt.kintouTotal) + '</td></tr></table>' +
+      '<tr><th>市町村民税 均等割</th><td class="num">' + yen(rt.cityKin) + '</td></tr>' +
+      '<tr><th>道府県民税 均等割</th><td class="num">' + yen(rt.prefKin) + '</td></tr>' +
+      '<tr><th>森林環境税（国税）</th><td class="num">' + yen(rt.forest) + '</td></tr>' +
+      '<tr class="sum"><th>合計' + (rt.kintouTotal === 0 ? '（非課税のため0円）' : '') + '</th><td class="num">' + yen(rt.kintouTotal) + '</td></tr></table>' +
       '<p class="hint">※均等割は<b>所得控除の影響を受けません</b>。非課税限度額を上回れば、控除がいくらあっても定額で課税されます。</p></div>';
     return h;
   }
@@ -1430,19 +1477,20 @@
     var rows = list.filter(function (k) { return four || k.id !== 4; });
     var outFrom = rows[rows.length - 1].hi;
     var items = rows.map(function (k) {
-      return [k.name, (k.lo ? yen(k.lo) + '以上 ' : '') + yen(k.hi) + '未満／' + k.ratio];
-    }).concat([['対象外', yen(outFrom) + '以上']]);
+      return [k.name, (k.lo ? yen(k.lo) + '以上 ' : '') + yen(k.hi) + '未満／' + (k.id === 4 && !opts.tashi ? '授業料等減免のみ' : k.ratio)];
+    }).concat([[opts.tashi ? '授業料等減免のみ' : '対象外', yen(outFrom) + '以上']]);
     var active = kub.id ? rows.map(function (k) { return k.id; }).indexOf(kub.id) : rows.length;
     return stepBar(items, active);
   }
 
-  function renderJasso(jA, jB, jS, studentMember, student, seirei, opts, kub, sum) {
+  function renderJasso(jA, jB, jS, studentMember, student, seirei, opts, kub, sum, taiyo) {
     var J = D.JASSO;
+    if (!jS) return '<div class="card"><h2>JASSO 給付奨学金・授業料等減免の支援区分判定</h2><p>判定保留。学生本人を登録して選ぶか、「奨学金」で本人の支給額算定基準額（0円を含む）を入力してください。</p></div>';
     // 多子世帯で授業料等減免だけ対象になる場合は「対象外」の赤ではなく注意色にする
     var cls = kub.id === 1 ? 'v-good' : kub.genmenOnly ? 'v-warn' : kub.id === 0 ? 'v-bad' : 'v-info';
     var h = '<div class="card"><h2>JASSO 給付奨学金・授業料等減免の支援区分判定</h2>' +
       '<div class="verdict ' + cls + '"><h3>判定結果</h3>' +
-      '<span class="big">' + kub.name + (kub.ratio !== '—' ? '（支給割合：' + kub.ratio + '）' : '') + '</span>' +
+      '<span class="big">' + kub.name + (kub.id === 4 && !opts.tashi ? '（給付月額0円・授業料等減免のみ）' : kub.ratio !== '—' ? '（支給割合：' + kub.ratio + '）' : '') + '</span>' +
       '<p>支給額算定基準額の合計：<b>' + yen(sum) + '</b></p>' + (kub.note ? '<p>' + kub.note + '</p>' : '') + '</div>' +
       kubunBar(J.kubun, kub, opts);
 
@@ -1476,7 +1524,7 @@
     var cols = [{ label: labelA(), j: jA }];
     if (jB) cols.push({ label: labelB(), j: jB });
     var stuLabel = studentMember ? memberTitle(studentMember) + '（学生本人）' : '学生本人';
-    cols.push({ label: stuLabel, j: jS, missing: !jS && !!studentMember, none: !studentMember });
+    cols.push({ label: stuLabel, j: jS });
 
     /* 人ごとに1つの表にする。
      * 「項目 × 人」の1枚の表にすると、1人分の計算を追うのに列を目で行き来する
@@ -1485,7 +1533,7 @@
     var showSep = cols.some(function (c) { return c.j && c.j.taxableSep > 0; });
     h += '<div class="jcalc">' + cols.map(function (c) {
       var j = c.j;
-      var v = function (n) { return c.none ? '—' : yen(j ? n(j) : 0); };
+      var v = function (n) { return !j || j.manual ? '—' : yen(n(j)); };
       var rows = [['住民税の課税標準額', v(function (x) { return x.taxable; })]];
       if (showSep) {
         rows.push(['　うち総合課税・山林分', v(function (x) { return x.taxableSougou; })]);
@@ -1497,12 +1545,13 @@
         v(function (x) { return x.cityChosei; })]);
       rows.push(['− 差し引く額' + (seirei ? '<br><span class="muted">（政令指定都市のため×4分の3）</span>' : ''),
         v(function (x) { return (x.cityAdj + x.cityChosei) * fx; })]);
+      if (j.early) rows.push(['− 早生まれの調整', yen(j.early)]);
       return '<div class="jperson">' +
         '<h4>' + esc(c.label) + (c.j && c.j.manual ? '<span class="muted">（直接入力した額）</span>' : '') + '</h4>' +
         '<table class="detail"><tbody>' +
         rows.map(function (r) { return '<tr><th>' + r[0] + '</th><td class="num">' + r[1] + '</td></tr>'; }).join('') +
         '<tr class="sum"><th>支給額算定基準額<br><span class="muted">（100円未満切捨て）</span></th>' +
-        '<td class="num">' + v(function (x) { return x.kijun; }) + '</td></tr>' +
+        '<td class="num">' + (j ? yen(j.kijun) : '—') + '</td></tr>' +
         '</tbody></table></div>';
     }).join('') + '</div>' +
       '<div class="jsum"><span>合計（学生本人＋生計維持者全員）</span><b>' + yen(sum) + '</b></div>';
@@ -1511,15 +1560,9 @@
     if (jB && jB.exempt) h += '<p class="hint"><b>' + esc(labelB()) + 'は市町村民税の所得割が非課税</b>のため、支給額算定基準額は0円です。</p>';
     if (jS && jS.exempt) h += '<p class="hint"><b>' + esc(stuLabel) + 'は市町村民税の所得割が非課税</b>のため、支給額算定基準額は0円です。' +
       '（均等割が課税されていても、所得割が非課税なら基準額は0円です。）</p>';
-    if (cols[cols.length - 1].missing) h += '<div class="warn">学生本人（' + esc(stuLabel) +
-      '）の税額を計算していないため、<b>本人の基準額を0円として合計しています</b>。' +
-      '本人にアルバイト代や株の利益がある場合は、「家族構成」のページでその人の「この人の税金も詳しく計算する」をONにしてください。</div>';
-    if (cols[cols.length - 1].none) h += '<div class="warn">学生本人が選ばれていません。' +
-      '「奨学金」のページの「奨学金を申し込む学生本人はだれですか」で選ぶと、本人の基準額も合計に入ります。</div>';
-
     var school = val('j_school'), founder = val('j_founder'), home = Number(val('j_home'));
     var mk = (school === '高等専門学校') ? '高等専門学校' : '大学・短期大学・専修学校（専門課程）';
-    var full = J.monthly[mk][founder][home];
+    var full = !home && chk('j_specialHome') ? J.specialHome[mk][founder] : J.monthly[mk][founder][home];
     var ratio = kub.id === 1 ? 1 : kub.id === 2 ? 2 / 3 : kub.id === 3 ? 1 / 3 : kub.id === 4 ? 1 / 4 : 0;
     // 第Ⅳ区分のうち「私立理工農系だが多子世帯でない」場合は、給付奨学金は0円で授業料等減免のみ
     var rikoOnly = kub.id === 4 && opts.rikonou && !opts.tashi;
@@ -1527,27 +1570,26 @@
     h += '<h3>支給額・減免額の目安（' + esc(founder) + esc(school) + '・' + (home ? '自宅外' : '自宅') + '通学）</h3><table class="detail">' +
       '<tr><th>給付奨学金（月額）　第Ⅰ区分の満額</th><td class="num">' + yen(full) + '</td></tr>' +
       '<tr class="sum"><th>あなたの区分での給付奨学金（月額の目安）</th><td class="num">' +
-      (rikoOnly ? '0円（支給なし）' : ratio ? yen(Math.round(full * ratio)) : '対象外') + '</td></tr>' +
+      (rikoOnly || kub.genmenOnly ? '0円（支給なし）' : ratio ? yen(Math.ceil(full * ratio / 100) * 100) : '対象外') + '</td></tr>' +
       (gen ? '<tr><th>入学金の減免上限（第Ⅰ区分／多子世帯）</th><td class="num">' + yen(gen[0]) + '</td></tr>' +
         '<tr><th>授業料の減免上限（年額・第Ⅰ区分／多子世帯）</th><td class="num">' + yen(gen[1]) + '</td></tr>' +
         '<tr class="sum"><th>あなたの区分での授業料減免（年額の目安）</th><td class="num">' +
-        (opts.tashi && kub.id ? (kub.id === 1 ? yen(gen[1]) + '（多子世帯は所得制限なしで満額）' : yen(gen[1]) + '（多子世帯は満額）')
-          : rikoOnly ? '文系との授業料の差額に着目した額'
-            : ratio ? yen(Math.round(gen[1] * ratio)) : '対象外') + '</td></tr>' : '') +
+        (opts.tashi ? yen(gen[1]) + '（多子世帯は満額）'
+          : rikoOnly ? yen(Math.ceil(gen[1] / (school === '大学' || school === '高等専門学校' ? 3 : 4) / 100) * 100)
+            : ratio ? yen(Math.ceil(gen[1] * ratio / 100) * 100) : '対象外') + '</td></tr>' : '') +
       '</table>' +
       (rikoOnly ? '<div class="warn"><b>私立の理工農系学科等で第Ⅳ区分の場合、給付奨学金は支給されません（0円）。</b>' +
         '受けられるのは授業料等減免のみで、その額は「文系との授業料の差額に着目した額」です。多子世帯に該当する場合は給付奨学金も4分の1が支給されます。</div>' : '') +
       '<p class="hint">※生活保護世帯（自宅通学）・児童養護施設等から通学する場合は別の月額が適用されます。</p>';
 
-    var taiyo = jA.taiyo + (jB ? jB.taiyo : 0);
     h += '<h3>貸与型（第一種奨学金）の参考</h3>' +
       '<div class="formula">貸与額算定基準額 ＝ 課税標準額 × 6％ − 市町村民税の調整控除額 − 多子控除 − ひとり親控除 − 私立自宅外控除</div>' +
       '<table class="detail"><tr><th>多子控除等を差し引く前の額</th><td class="num">' + yen(taiyo) + '</td></tr>' +
       '<tr><th>第一種奨学金の基準</th><td class="num">' + yen(J.taiyoIchishu) + ' 以下</td></tr>' +
-      '<tr class="sum"><th>判定（多子控除等を考慮しない場合）</th><td class="num">' +
+      '<tr class="sum"><th>判定（入力した収入で試算・多子控除等を適用する前）</th><td class="num">' +
       (taiyo <= J.taiyoIchishu ? '<span class="badge ok">基準内</span>'
         : '<span class="badge ng">超過</span>（' + yen(taiyo - J.taiyoIchishu) + ' 超過）') + '</td></tr></table>' +
-      '<p class="hint">多子控除・ひとり親控除・私立自宅外控除に該当する場合は、その額を差し引いた後で判定されます。第二種奨学金の家計基準は第一種より緩やかです。</p>' +
+      '<p class="hint">給付の基準額を直接入力しても貸与の計算には反映しません。多子控除・ひとり親控除・私立自宅外控除に該当する場合は、その額を差し引いた後で判定されます。第二種奨学金の家計基準は第一種より緩やかです。</p>' +
       '<div class="warn">収入基準以外の要件（学力・在学・国籍／在留資格・資産基準5,000万円未満）は<b>すべて満たしている前提</b>で判定しています。' +
       '正式な区分はマイナンバーで取得した課税情報に基づきJASSOが決定します。</div></div>';
     return h;
@@ -1574,24 +1616,17 @@
   /* 世帯全体が住民税非課税か。
    * 「住民税非課税」は その人の均等割・所得割が両方とも非課税のときだけ使う。
    * 「住民税非課税世帯」は 世帯員全員がそうであるときだけ使う。
-   * 詳しく計算していない世帯員は、合計所得金額と単身の非課税限度額で見分ける。 */
-  function householdResidentStatus(people, p, region) {
-    var H = D.HIKAZEI, kin = H.kintou[region.kyuchi || 1];
-    var soloKintou = kin[0] + H.base, soloShotoku = H.shotoku[0] + H.base;
-    var list = people.map(function (x) {
-      return { title: x.title, kintou: x.res.resident.kintouExempt, shotoku: x.res.resident.shotokuExempt, exact: true };
-    });
-    roster.forEach(function (m) {
-      if (m.detail) return;                       // 詳しく計算した人は上で入っている
-      var g = memberIncome(m, p);
-      list.push({ title: memberTitle(m), kintou: g <= soloKintou, shotoku: g <= soloShotoku, exact: false });
+   * 簡易入力の家族も各人の税額計算から判定する。 */
+  function householdResidentStatus(people) {
+    var list = people.filter(function (x) { return !x.separateHousehold; }).map(function (x) {
+      return { title: x.title, kintou: x.res.resident.kintouExempt, shotoku: x.res.resident.shotokuExempt };
     });
     var taxed = list.filter(function (x) { return !(x.kintou && x.shotoku); });
     return { list: list, allExempt: taxed.length === 0, taxed: taxed };
   }
 
   function summary(people, rA, kub, inputA, showJasso, jassoSum, studentMember, student, studentJ) {
-    var p = params(), hh = householdResidentStatus(people, p, inputA.region);
+    var hh = householdResidentStatus(people);
     var k = rA.kokuho;
 
     /* 上部の要約は「誰の結果か」が分かることを最優先にする。
@@ -1600,13 +1635,13 @@
     var h = '<div class="card report-summary"><h2>判定結果の要約</h2>';
     h += '<h3>世帯としての判定</h3><div class="kpis">' +
       kpi('住民税非課税世帯', hh.allExempt ? '該当' : '該当しない',
-        hh.allExempt ? '世帯員全員が均等割・所得割とも非課税'
+        hh.allExempt ? 'Aと住民票上同じ世帯の全員が非課税'
           : hh.taxed.map(function (x) { return esc(x.title); }).slice(0, 3).join('・') + ' に課税あり',
         hh.allExempt ? 'exempt' : '') +
       (k.pendingReason ? kpi('国保の軽減', '判定保留', esc(k.pendingReason), '')
         : kokuhoNone(k) ? kpi('国保の軽減', '判定対象外', '国保加入者なし', '')
         : kpi('国保の軽減', k.level ? k.level + '割軽減' : '軽減なし', '均等割額・平等割額が対象（世帯単位）', k.level ? 'exempt' : '')) +
-      (showJasso ? kpi('JASSO 支援区分',
+      (showJasso && !studentJ ? kpi('JASSO 支援区分', '判定保留', '学生本人の基準額を確認してください', '') : showJasso ? kpi('JASSO 支援区分',
         kub.id ? kub.name : kub.genmenOnly ? '授業料等減免のみ' : '対象外',
         (kub.id ? '' : kub.genmenOnly ? '給付奨学金は0円／' : '収入基準超過／') +
         '本人＋生計維持者の基準額 ' + yen(jassoSum), kub.id === 1 ? 'exempt' : '') : '') +
@@ -1628,15 +1663,15 @@
         // 「お父さん（生計維持者A）」のように名前に役割が入っているときは、同じ役割を二度出さない
         '<th class="who"><b>' + esc(x.title) + '</b>' + (x.title.indexOf(x.sub) >= 0 ? '' : '<span class="role">' + esc(x.sub) + '</span>') + '</th>' +
         '<td class="num">' + cell(!it.isTaxable, it.total, '課税なし') + '</td>' +
-        '<td class="num total">' + (both ? '<span class="badge ok">非課税</span>' : '<b>' + yen(rt.total) + '</b>') + '</td>' +
-        '<td class="num">' + cell(rt.kintouExempt, rt.kintouTotal) + '</td>' +
+        '<td class="num total">' + (both && !rt.forest ? '<span class="badge ok">非課税</span>' : '<b>' + yen(rt.total) + '</b>') + '</td>' +
+        '<td class="num">' + cell(rt.kintouExempt, rt.cityKin + rt.prefKin) + '</td>' +
         '<td class="num">' + cell(rt.shotokuExempt, rt.shotokuTotal) + '</td>' +
         (showJasso ? '<td class="num">' + (x.jasso ? yen(x.jasso.kijun) : '—') + '</td>' : '') +
         '</tr>';
     });
     h += '</tbody></table></div>' +
-      '<p class="hint">この表の金額は、下にある人ごとの明細カードと同じ数字です。' +
-      '住民税は<b>人ごとに課税されます</b>（世帯でまとめて計算するものではありません）。</p>';
+      '<p class="hint">簡易入力の家族は給与・年金・その他所得から試算します。追加の所得や控除は「詳しく計算する」で入力してください。' +
+      '住民税合計には森林環境税を含みます。住民税は<b>人ごとに課税されます</b>（世帯でまとめて計算するものではありません）。</p>';
 
     var msgs = [], NEAR = 2000000, rt = rA.resident;
     if (!hh.allExempt) {
@@ -1645,19 +1680,15 @@
         ' に住民税（均等割または所得割）が課税されています。' +
         '世帯員が1人でも課税されていれば、住民税非課税世帯向けの給付金などの対象にはなりません。');
     } else {
-      msgs.push('世帯員全員が均等割・所得割とも非課税のため、<b>「住民税非課税世帯」</b>に該当します（森林環境税もかかりません）。');
+      msgs.push('世帯員全員が均等割・所得割とも非課税のため、<b>「住民税非課税世帯」</b>に該当します。');
     }
     if (showJasso) {
       msgs.push('<b>JASSOの支援区分と「住民税非課税世帯」は別の基準です。</b>' +
         'JASSOは住民税の均等割ではなく、<b>学生本人＋生計維持者の支給額算定基準額の合計</b>（所得割の課税標準がもと）で判定します。' +
         'そのため、均等割が課税されていても所得割が非課税で基準額が0円なら第Ⅰ区分になり得ますし、' +
         'その場合でも世帯に課税者がいれば住民税非課税世帯にはなりません。');
-      if (student && student.res.resident.shotokuExempt) {
+      if (student && !studentJ.manual && student.res.resident.shotokuExempt) {
         msgs.push('学生本人（' + esc(student.title) + '）は<b>住民税の所得割が非課税</b>のため、本人の支給額算定基準額は<b>0円</b>です。');
-      } else if (!student && studentMember && !(studentJ && studentJ.manual)) {
-        // 世帯員（roster）には title が無い。呼び名は memberTitle で作る（以前は undefined と出ていた）
-        msgs.push('学生本人（' + esc(memberTitle(studentMember)) + '）の税額を計算していないため、本人の基準額を<b>0円</b>として合計しています。' +
-          '「家族構成」のページでその人の「この人の税金も詳しく計算する」をONにすると、本人分も計算されます。');
       }
     }
     /* labelA() は「お父さん（生計維持者A）」まで含んでいる。ここで足すと二重になる。 */
@@ -1752,15 +1783,16 @@
       var s = String(val(id)).replace(/,/g, '').trim();
       if (!showJasso || s === '' || isNaN(Number(s))) return null;
       var mv = Math.max(0, Math.floor(Number(s) / 100) * 100);
-      return { kijun: mv, taxable: 0, taxableSougou: 0, taxableSep: 0, cityAdj: 0, cityChosei: 0, exempt: false, taiyo: mv, manual: true };
+      return { kijun: mv, taxable: 0, taxableSougou: 0, taxableSep: 0, cityAdj: 0, cityChosei: 0, exempt: false, taiyo: null, manual: true };
     };
+    var loanA = jA.taiyo, loanB = jB ? jB.taiyo : 0;
     jA = manualJ('j_manualA') || jA;
     if (useB) jB = manualJ('j_manualB') || jB;
     var manualS = manualJ('j_manualS');
 
-    /* 「詳しく計算する」にした世帯員（学生本人など）も、A・Bと同じように1回だけ計算する。
+    /* 簡易入力を含む世帯員（学生本人など）も、A・Bと同じように1回だけ計算する。
      * 上部の要約と個別カードで数字が食い違わないよう、ここで作った結果を両方で使う。 */
-    var detailPeople = roster.filter(function (m) { return m.detail; }).map(function (m) {
+    var familyPeople = roster.map(function (m) {
       var pfx = memberPrefix(m), inM = readPerson(pfx, year);
       return { key: 'm' + m.id, member: m, title: memberTitle(m), input: inM, res: C.calcAll(inM) };
     });
@@ -1768,9 +1800,24 @@
     /* 給付奨学金の収入基準は「学生等本人と生計維持者の支給額算定基準額の合計」。
      * 本人分を足し忘れると区分が甘く出るので、必ず合計に入れる。 */
     var studentKey = val('j_student') || 'none';
-    var student = detailPeople.filter(function (x) { return x.key === studentKey; })[0] || null;
+    var student = familyPeople.filter(function (x) { return x.key === studentKey; })[0] || null;
     var studentMember = roster.filter(function (m) { return 'm' + m.id === studentKey; })[0] || null;
-    var jS = studentMember && manualS ? manualS : student ? student.res.jasso : null;
+    var jS = manualS || (student ? student.res.jasso : null);
+    var earlyHolder = val('j_earlyHolder');
+    var earlyApplicable = year === 2025 && student && studentMember.age === 18;
+    if (earlyApplicable && (earlyHolder === 'A' || earlyHolder === 'B' && useB)) {
+      var g = student.res.resident.income.gokei;
+      var band = D.JASSO.early2026.find(function (entry) { return g <= entry[0]; });
+      var adjustment = g <= 580000 ? (studentMember.support === earlyHolder ? 7200 : 0) : band ? band[1] : 0;
+      var chosen = earlyHolder === 'A' ? jA : jB;
+      if (!chosen.manual) {
+        chosen.early = Math.min(chosen.kijun, adjustment);
+        chosen.kijun -= chosen.early;
+      }
+      if (earlyHolder === 'A') loanA = Math.max(0, loanA - adjustment);
+      else loanB = Math.max(0, loanB - adjustment);
+    }
+    var taiyo = loanA + loanB;
     var jassoSum = jA.kijun + (jB ? jB.kijun : 0) + (jS ? jS.kijun : 0);
 
     // 私立理工農系の特例は、設置者が「私立」のときだけ効く（国公立でチェックが残っていても判定に使わない）
@@ -1779,15 +1826,15 @@
 
     // 上部要約で使う「人物ごとの結果」
     var people = [{ key: 'A', title: labelA(), sub: '生計維持者A', res: rA, jasso: jA }];
-    if (rB) people.push({ key: 'B', title: labelB(), sub: '生計維持者B', res: rB, jasso: jB });
-    detailPeople.forEach(function (x) {
-      people.push({ key: x.key, title: x.title,
+    if (rB) people.push({ key: 'B', title: labelB(), sub: '生計維持者B', separateHousehold: meta.B.separateHousehold, res: rB, jasso: jB });
+    familyPeople.forEach(function (x) {
+      people.push({ key: x.key, title: x.title, separateHousehold: x.member.separateHousehold,
         sub: x.key === studentKey ? '奨学金を申し込む学生本人' : '世帯員',
         res: x.res, jasso: x.key === studentKey ? jS : x.res.jasso });
     });
 
     var detailHtml = '';
-    detailPeople.forEach(function (x) {
+    familyPeople.filter(function (x) { return x.member.detail; }).forEach(function (x) {
       detailHtml += '<div class="card sectionhead"><h2>' + esc(x.title) + ' 本人の税金</h2>' +
         '<p class="hint">この人自身にかかる所得税・住民税です。' +
         (x.res.resident.shotokuExempt ? '<b>住民税の所得割は非課税</b>です。' : '') +
@@ -1801,7 +1848,7 @@
 
     $('results').innerHTML =
       summary(people, rA, kub, inA, showJasso, jassoSum, studentMember, student, jS) +
-      (showJasso ? renderJasso(jA, jB, jS, studentMember, student, inA.region.seirei, opts, kub, jassoSum) : '') +
+      (showJasso ? renderJasso(jA, jB, jS, studentMember, student, inA.region.seirei, opts, kub, jassoSum, taiyo) : '') +
       renderKokuho(rA.kokuho) +
       detailCards(labelA(), rA, inA) +
       (rB ? detailCards(labelB(), rB, inB) : '') +
@@ -2133,7 +2180,7 @@
   var removedDefaults = [];
   function memberUntouched(m) {
     if (m.rel !== 'child' || m.age !== 19 || m.salary || m.pension || m.other || m.support !== 'A' ||
-      m.disability !== 'none' || !m.live || m.kokuho) return false;
+      m.disability !== 'none' || !m.live || m.kokuho || m.separateHousehold) return false;
     var box = m.detail ? $('formsDetail').querySelector('[data-prefix="' + memberPrefix(m) + '"]') : null;
     return !box || ![].some.call(box.querySelectorAll('input:not([data-item])'), function (e) {
       return e.type === 'checkbox' ? e.checked : Number(String(e.value).replace(/,/g, '')) > 0;
