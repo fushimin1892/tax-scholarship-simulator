@@ -593,5 +593,30 @@ section('給与所得の表の丸め（4,000円単位）');
   eq('R8 収入2,203,000円（丸めで2,200,000円扱い）', Calc.salaryIncomeAmount(2203000, p8), 1460000);
 }
 
+section('市町村の均等割非課税限度額（扶養0・1・2人、各限度額とその1円上）');
+for (const [city, kyuchi, limits] of [
+  ['石巻市', 3, [450000, 1010000, 1360000]],
+  ['角田市', 3, [450000, 968000, 1318000]],
+  ['塩竈市', 2, [445000, 930000, 1275000]],
+  ['鶴岡市', 3, [390000, 850000, 1140000]],
+  ['寒川町', 2, [420000, 930000, 1250000]],
+  ['那覇市', 2, [420000, 929000, 1249000]],
+  ['中井町', 3, [380000, 830000, 1110000]],
+  ['弘前市', 3, [380000, 828000, 1108000]]
+]) {
+  const input = base();
+  Object.assign(input.region, { city, kyuchi });
+  for (const [dependents, limit] of limits.entries()) {
+    input.family.depUnder16 = dependents;
+    for (const delta of [0, 1]) {
+      input.income.otherIncome = limit + delta;
+      const resident = Calc.calcAll(input).resident;
+      const label = city + ' 扶養' + dependents + '人 所得' + input.income.otherIncome + '円';
+      eq(label + ' 限度額', resident.kintouLimit, limit);
+      eq(label + ' 均等割非課税', resident.kintouExempt, delta === 0);
+    }
+  }
+}
+
 console.log(`\n===== 合計 ${pass + fail} 件：成功 ${pass} / 失敗 ${fail} =====`);
 process.exit(fail === 0 ? 0 : 1);

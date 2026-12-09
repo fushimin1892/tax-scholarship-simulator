@@ -1120,14 +1120,17 @@
     $('cityRate').value = c && c.fixRate ? c.fixRate : (seirei ? 8 : 6);
     $('prefRate').value = Math.round((seirei ? (pref.rate - 2) : pref.rate) * 1000) / 1000;
 
-    var H = D.HIKAZEI.localKintou[cityName] || D.HIKAZEI.kintou[kyuchi];
+    var local = D.HIKAZEI.localKintou[cityName];
+    var H = local || D.HIKAZEI.kintou[kyuchi];
     if ($('kinPerPerson').dataset.city !== pref.n + cityName) {
       $('kinPerPerson').value = $('kinAddition').value = '';
       $('kinPerPerson').dataset.city = pref.n + cityName;
     }
     $('kinPerPerson').placeholder = yen(H[0]);
     $('kinAddition').placeholder = yen(H[1]);
-    $('kyuchiNote').textContent = cityName + 'の級地は' + kyuchi + '級地です。市の条例による均等割の基準が異なる場合は、1人あたりの額と加算額を変更できます。';
+    $('kyuchiNote').textContent = cityName + 'は' + kyuchi + '級地です。' + (local
+      ? '均等割には自治体の基準（1人あたり' + yen(H[0]) + '、扶養ありの加算' + yen(H[1]) + '）を使います。'
+      : '均等割は級地の標準額で試算します。自治体の公表額が異なる場合は、下の欄で変更できます。');
     /* 通知書に載るのは「上乗せ額」ではなく均等割の年額なので、内訳と年額の両方を出す。
      * 令和6年度創設の国税「森林環境税」（年額1,000円）と紛らわしいため、別物である旨も添える。 */
     var forestNote = '<br><span class="muted">※これとは別に国税の森林環境税' +
@@ -1698,7 +1701,7 @@
         salaryHint(rt.income, rt.shotokuLimit, rt.params));
     if (!rt.kintouExempt && rt.income.gokei - rt.kintouLimit <= NEAR)
       msgs.push(who + 'の均等割を非課税にするには、合計所得金額をあと <b>' + yen(rt.income.gokei - rt.kintouLimit) + '</b> 減らす必要があります（' +
-        inputA.region.kyuchi + '級地の限度額 ' + yen(rt.kintouLimit) + '）。<b>均等割は所得控除では減らせません。</b>');
+        '均等割の限度額 ' + yen(rt.kintouLimit) + '）。<b>均等割は所得控除では減らせません。</b>');
     if (!rt.shotokuExempt && rt.income.carryTotal > 0)
       msgs.push('繰越控除を使っているため、<b>均等割の判定（合計所得金額 ' + yen(rt.income.gokei) +
         '）と所得割の判定（総所得金額等 ' + yen(rt.income.souShotokuTou) + '）で見る金額が異なります。</b>');
