@@ -1131,7 +1131,14 @@
     $('kyuchiNote').textContent = cityName + 'は' + kyuchi + '級地です。' + (local
       ? '均等割には自治体の基準（1人あたり' + yen(H[0]) + '、扶養ありの加算' + yen(H[1]) + '）を使います。'
       : '均等割は級地の標準額で試算します。自治体の公表額が異なる場合は、下の欄で変更できます。');
-    if (D.HIKAZEI.unverifiedKintou.indexOf(pref.n + cityName) >= 0) {
+    var area = pref.n + cityName;
+    var dependentStandard = D.HIKAZEI.verifiedDependentStandard[area];
+    if (dependentStandard) {
+      var factors = D.HIKAZEI.kintou[dependentStandard.grade];
+      $('kyuchiNote').textContent = cityName + 'の均等割は、扶養ありなら村の公表式を使います。扶養1人の限度額は所得' +
+        yen(2 * factors[0] + D.HIKAZEI.base + factors[1]) + 'です。扶養なしは現行額を確認できず、' +
+        yen(H[0] + D.HIKAZEI.base) + 'で暫定試算します。';
+    } else if (D.HIKAZEI.unverifiedKintou.indexOf(area) >= 0) {
       $('kyuchiNote').textContent = cityName + 'の現行の均等割非課税限度額は未確認です。' +
         kyuchi + '級地の標準額で暫定試算します。公表額が分かる場合は下の欄で指定できます。';
     }
@@ -1352,7 +1359,13 @@
     var K = rt.kintouFactors;
     var basis = reg.kyuchi + '級地の標準額';
     if (D.municipalKintou(reg.pref, reg.city)) basis = esc(reg.city) + 'の条例基準';
-    if (D.HIKAZEI.unverifiedKintou.indexOf(reg.pref + reg.city) >= 0) {
+    var area = reg.pref + reg.city;
+    var dependentStandard = D.HIKAZEI.verifiedDependentStandard[area];
+    if (dependentStandard && rt.hasDependents) {
+      if (Number(reg.kyuchi) === dependentStandard.grade) {
+        basis = '<a href="' + esc(dependentStandard.source) + '">' + esc(reg.city) + '公表の扶養ありの算式</a>';
+      }
+    } else if (D.HIKAZEI.unverifiedKintou.indexOf(area) >= 0) {
       basis += 'で暫定試算・自治体の現行額未確認';
     }
     if (val('kinPerPerson') || val('kinAddition')) basis += '（手入力した項目を優先）';

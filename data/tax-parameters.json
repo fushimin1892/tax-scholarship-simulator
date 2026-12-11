@@ -374,7 +374,7 @@
     },
     "hikazeiLimits": {
       "source": "住民税／柏市 令和8年度以降、個人住民税がかからないかた（非課税）（https://www.city.kashiwa.lg.jp/shiminzei/kojinshiminzei/r8hikazei.html）",
-      "note": "均等割＝自治体の基本額×判定人数＋10万円＋扶養時加算。同名市町村の独自額のキーは都道府県名＋市町村名。現行額未確認の地域は級地標準で暫定試算",
+      "note": "均等割＝自治体の基本額×判定人数＋10万円＋扶養時加算。同名市町村の独自額のキーは都道府県名＋市町村名。現行額未確認のケースは級地標準で暫定試算。verifiedDependentStandardは扶養ありについて公表式と一致する級地と出典",
       "municipalKintouOverrides": {
         "旭川市": [
           320000,
@@ -1451,6 +1451,12 @@
         "沖縄県多良間村",
         "沖縄県北大東村"
       ],
+      "verifiedDependentStandard": {
+        "大分県姫島村": {
+          "grade": 3,
+          "source": "https://www.himeshima.jp/kurashi/kojin-juuminzei/"
+        }
+      },
       "kintouByKyuchi": {
         "1": {
           "perPerson": 350000,
