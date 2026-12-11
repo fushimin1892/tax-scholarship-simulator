@@ -111,8 +111,9 @@ const J = {
       forestNationalTax: D.KINTOWARI.forest, unit: '円', source: src(9) + ' ／ ' + src(10) },
     hikazeiLimits: {
       source: src(14),
-      note: '均等割＝級地別の額×判定人数＋10万円＋（扶養等がいれば加算）。所得割は全国共通',
+      note: '均等割＝自治体の基本額×判定人数＋10万円＋扶養時加算。同名市町村の独自額のキーは都道府県名＋市町村名。現行額未確認の地域は級地標準で暫定試算',
       municipalKintouOverrides: D.HIKAZEI.localKintou,
+      unverifiedMunicipalities: D.HIKAZEI.unverifiedKintou,
       kintouByKyuchi: Object.keys(D.HIKAZEI.kintou).reduce((a, k) => {
         a[k] = { perPerson: D.HIKAZEI.kintou[k][0], addition: D.HIKAZEI.kintou[k][1] }; return a;
       }, {}),

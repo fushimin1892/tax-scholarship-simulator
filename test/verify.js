@@ -618,5 +618,18 @@ for (const [city, kyuchi, limits] of [
   }
 }
 
+section('同名の町を都道府県で区別し、手入力を優先する');
+for (const [pref, limit] of [['北海道', 830000], ['静岡県', 828000]]) {
+  const input = base();
+  Object.assign(input.region, { pref, city: '森町', kyuchi: 3 });
+  input.family.depUnder16 = 1;
+  input.income.otherIncome = 829000;
+  const result = Calc.calcAll(input).resident;
+  eq(pref + '森町の限度額', result.kintouLimit, limit);
+  eq(pref + '森町の均等割', result.kintouExempt, limit >= 829000);
+  input.region.kintouFactors = [300000, 170000];
+  eq('手入力の自治体基準', Calc.calcAll(input).resident.kintouLimit, 870000);
+}
+
 console.log(`\n===== 合計 ${pass + fail} 件：成功 ${pass} / 失敗 ${fail} =====`);
 process.exit(fail === 0 ? 0 : 1);

@@ -1120,7 +1120,7 @@
     $('cityRate').value = c && c.fixRate ? c.fixRate : (seirei ? 8 : 6);
     $('prefRate').value = Math.round((seirei ? (pref.rate - 2) : pref.rate) * 1000) / 1000;
 
-    var local = D.HIKAZEI.localKintou[cityName];
+    var local = D.municipalKintou(pref.n, cityName);
     var H = local || D.HIKAZEI.kintou[kyuchi];
     if ($('kinPerPerson').dataset.city !== pref.n + cityName) {
       $('kinPerPerson').value = $('kinAddition').value = '';
@@ -1131,6 +1131,10 @@
     $('kyuchiNote').textContent = cityName + 'は' + kyuchi + '級地です。' + (local
       ? '均等割には自治体の基準（1人あたり' + yen(H[0]) + '、扶養ありの加算' + yen(H[1]) + '）を使います。'
       : '均等割は級地の標準額で試算します。自治体の公表額が異なる場合は、下の欄で変更できます。');
+    if (D.HIKAZEI.unverifiedKintou.indexOf(pref.n + cityName) >= 0) {
+      $('kyuchiNote').textContent = cityName + 'の現行の均等割非課税限度額は未確認です。' +
+        kyuchi + '級地の標準額で暫定試算します。公表額が分かる場合は下の欄で指定できます。';
+    }
     /* 通知書に載るのは「上乗せ額」ではなく均等割の年額なので、内訳と年額の両方を出す。
      * 令和6年度創設の国税「森林環境税」（年額1,000円）と紛らわしいため、別物である旨も添える。 */
     var forestNote = '<br><span class="muted">※これとは別に国税の森林環境税' +
@@ -1148,7 +1152,8 @@
    * 6. 入力の取得
    * ==========================================================*/
   function regionKintouFactors() {
-    var base = D.HIKAZEI.localKintou[val('city')] || D.HIKAZEI.kintou[Number(val('kyuchi')) || 1];
+    var prefName = D.PREFECTURES[Number(val('pref'))].n;
+    var base = D.municipalKintou(prefName, val('city')) || D.HIKAZEI.kintou[Number(val('kyuchi')) || 1];
     return [val('kinPerPerson') ? num('kinPerPerson') : base[0], val('kinAddition') ? num('kinAddition') : base[1]];
   }
   function readPerson(p, year, skipFamily) {
@@ -1345,12 +1350,18 @@
       '</div><div>' + gauge('所得割の判定（総所得金額等）', inc.souShotokuTou, rt.shotokuLimit, rt.shotokuExempt) + '</div></div>';
 
     var K = rt.kintouFactors;
+    var basis = reg.kyuchi + '級地の標準額';
+    if (D.municipalKintou(reg.pref, reg.city)) basis = esc(reg.city) + 'の条例基準';
+    if (D.HIKAZEI.unverifiedKintou.indexOf(reg.pref + reg.city) >= 0) {
+      basis += 'で暫定試算・自治体の現行額未確認';
+    }
+    if (val('kinPerPerson') || val('kinAddition')) basis += '（手入力した項目を優先）';
     h += '<div class="tablewrap"><table class="compare"><thead><tr><th></th>' +
       '<th class="c1">均等割</th><th class="c2">所得割</th></tr></thead><tbody>' +
       '<tr><th>判定に使う所得</th><td>合計所得金額（繰越控除<b>前</b>）<br><b>' + yen(inc.gokei) + '</b></td>' +
       '<td>総所得金額等（繰越控除<b>後</b>）<br><b>' + yen(inc.souShotokuTou) + '</b></td></tr>' +
       '<tr><th>計算式</th><td>' + yen(K[0]) + ' × ' + rt.headcount + '人 ＋ 10万円' + (rt.hasDependents ? ' ＋ ' + yen(K[1]) : '') +
-      '<br><span class="muted">（' + reg.kyuchi + '級地）</span></td>' +
+      '<br><span class="muted">（' + basis + '）</span></td>' +
       '<td>35万円 × ' + rt.headcount + '人 ＋ 10万円' + (rt.hasDependents ? ' ＋ 32万円' : '') +
       '<br><span class="muted">（全国共通）</span></td></tr>' +
       '<tr><th>非課税限度額</th><td><b>' + yen(rt.kintouLimit) + '</b></td><td><b>' + yen(rt.shotokuLimit) + '</b></td></tr>' +

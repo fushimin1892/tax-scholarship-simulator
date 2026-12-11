@@ -504,7 +504,7 @@
     var headcount = 1 + spouseCounted + depCount;
     var hasDependents = headcount >= 2;
 
-    var H = D.HIKAZEI, kyuchi = r.kyuchi || 1, kin = r.kintouFactors || H.localKintou[r.city] || H.kintou[kyuchi];
+    var H = D.HIKAZEI, kyuchi = r.kyuchi || 1, kin = r.kintouFactors || D.municipalKintou(r.pref, r.city) || H.kintou[kyuchi];
     var kintouLimit = kin[0] * headcount + H.base + (hasDependents ? kin[1] : 0);
     var shotokuLimit = H.shotoku[0] * headcount + H.base + (hasDependents ? H.shotoku[1] : 0);
     var kintouAll = {};
